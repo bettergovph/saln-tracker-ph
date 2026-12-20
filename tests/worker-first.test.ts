@@ -1,25 +1,23 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, truncateSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { runWorkerFirst } from '../cloudflare/worker-first';
 
-// Workers static assets cannot hold files over 25 MiB. The build splits those PDFs and the Worker serves them.
-const limit = 25 * 1024 * 1024;
+test('the Worker runs first for pages and skips static folders, but not the folder with oversized PDFs', () => {
+  const rules = runWorkerFirst();
+  assert.ok(rules.includes('/*') && rules.includes('!/assets/*') && rules.includes('!/officials/*'));
+  assert.ok(rules.includes('!/saln/acosta/*'));
+  assert.ok(!rules.some(rule => rule.includes('rodrigo-duterte')), 'its 2016 and 2019 PDFs are over 25 MiB, so only the Worker can serve them');
+});
 
-function pdfsOverLimit(dir: string, url = ''): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
-    entry.isDirectory() ? pdfsOverLimit(join(dir, entry.name), `${url}/${entry.name}`)
-      : entry.name.endsWith('.pdf') && statSync(join(dir, entry.name)).size > limit ? [`${url}/${entry.name}`] : []);
-}
-
-test('no run_worker_first exclusion hides a PDF that only the Worker can serve', () => {
-  const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1'));
-  const rules: string[] = config.assets.run_worker_first;
-  assert.ok(Array.isArray(rules) && rules.includes('/*'), 'Pages must run the Worker first');
-  const oversized = pdfsOverLimit('public');
-  assert.ok(oversized.length > 0, 'expected the oversized PDFs the Worker serves');
-  for (const path of oversized) {
-    const hiding = rules.filter(rule => rule.startsWith('!') && rule.endsWith('/*') && path.startsWith(rule.slice(1, -1)));
-    assert.deepEqual(hiding, [], `${path} is over 25 MiB, but ${hiding.join(', ')} would send its requests to the assets, which do not have it`);
-  }
+test('a new folder is excluded unless it holds a PDF over 25 MiB', () => {
+  const root = mkdtempSync(join(tmpdir(), 'saln-'));
+  for (const folder of ['small', 'big']) mkdirSync(join(root, folder));
+  writeFileSync(join(root, 'small', 'a.pdf'), 'x');
+  const big = join(root, 'big', 'b.pdf');
+  writeFileSync(big, '');
+  truncateSync(big, 26 * 1024 * 1024);
+  assert.deepEqual(runWorkerFirst(root).filter(rule => rule.startsWith('!/saln/')), ['!/saln/small/*']);
 });

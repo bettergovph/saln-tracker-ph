@@ -5,6 +5,7 @@ import tailwindcss from "tailwindcss";
 import { defineConfig } from "vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { cloudflare } from "@cloudflare/vite-plugin";
+import { runWorkerFirst } from "./cloudflare/worker-first";
 
 // Only the explicit recovery build packages the verified, read-only projection.
 const recovery = process.env.SALN_RECOVERY === "1";
@@ -28,7 +29,7 @@ export default defineConfig({
       plugins: [tailwindcss, autoprefixer],
     },
   },
-  plugins: [cloudflare({ viteEnvironment: { name: "ssr" } }), reactRouter(), tsconfigPaths()],
+  plugins: [cloudflare({ viteEnvironment: { name: "ssr" }, config: { assets: { run_worker_first: runWorkerFirst() } } }), reactRouter(), tsconfigPaths()],
   optimizeDeps: {
     include: ["posthog-js/react"],
   },
