@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { Hashtags } from '../ui/Hashtags';
 
-const repository = `https://github.com/${import.meta.env?.VITE_GITHUB_REPO || 'JHNLWHD/saln-tracker-ph'}`;
+const repository = `https://github.com/${import.meta.env?.VITE_GITHUB_REPO || 'bettergovph/saln-tracker-ph'}`;
 
 export function Footer() {
   return (
