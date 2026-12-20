@@ -9,6 +9,33 @@
   "previews": {},
   "assets": {
     "binding": "ASSETS",
+    // The Worker runs first for pages so it can redirect HTTP to HTTPS. The folders below hold only static files, so they skip the Worker and stay free.
+    // A path matching a "!" entry never reaches the Worker, even when no file exists. PDFs over 25 MiB are served by the Worker, so their folder
+    // (saln/rodrigo-duterte) is not listed. tests/worker-first.test.ts fails when a list entry would hide one.
+    "run_worker_first": [
+      "/*",
+      "!/assets/*",
+      "!/officials/*",
+      "!/resource_images/*",
+      "!/saln/acosta/*",
+      "!/saln/aimee-ferolino/*",
+      "!/saln/barua-yap/*",
+      "!/saln/casingal/*",
+      "!/saln/cordoba/*",
+      "!/saln/ernesto-maceda/*",
+      "!/saln/ferdinand-marcos-jr./*",
+      "!/saln/garcia/*",
+      "!/saln/lipana/*",
+      "!/saln/malilin/*",
+      "!/saln/nelson-celis/*",
+      "!/saln/pangulayan/*",
+      "!/saln/pipo/*",
+      "!/saln/redacted/*",
+      "!/saln/rey-bulay/*",
+      "!/saln/samuel-martires/*",
+      "!/saln/sara-duterte/*",
+      "!/saln/summaries/*"
+    ],
     "html_handling": "none"
   },
   "observability": { "enabled": true },
