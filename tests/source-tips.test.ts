@@ -23,10 +23,19 @@ test('Source Tip boundary rejects credentials, uploads and public database alias
   }
   const local = { SOURCE_TIPS_DATABASE_URL: 'file:.data/private-tips.db', SOURCE_TIPS_RATE_LIMIT_SECRET: 'synthetic-key-with-at-least-32-characters' };
   assert.equal(sourceTipsConfigured(local), true);
-  for (const deployed of [{ NETLIFY: 'true' }, { SITE_ID: 'synthetic-function-site' }, { NODE_ENV: 'production' }]) {
-    assert.equal(sourceTipsConfigured({ ...local, ...deployed }), false);
-    assert.throws(() => sourceTipDestination({ ...local, ...deployed }), /hosted private database/);
-  }
+  assert.doesNotThrow(() => sourceTipDestination(local), 'local Node development keeps its file: queue');
+  const deployed = { ...local, NODE_ENV: 'production' };
+  assert.equal(sourceTipsConfigured(deployed), false);
+  assert.throws(() => sourceTipDestination(deployed), /hosted private database/);
+  // Any Workers runtime never uses a file: database, even when NODE_ENV is unset.
+  const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'Cloudflare-Workers' }, configurable: true });
+  try {
+    assert.equal(sourceTipsConfigured(local), false);
+    assert.throws(() => sourceTipDestination(local), /hosted private database/);
+    await assert.rejects(queueSourceTip({ sourceUrl: valid.sourceUrl, explanation: valid.explanation, contact: valid.contact, personHint: valid.personHint }, '192.0.2.1', local), /hosted private database/);
+    assert.equal(sourceTipsConfigured({ ...local, SOURCE_TIPS_DATABASE_URL: remote.SOURCE_TIPS_DATABASE_URL, SOURCE_TIPS_AUTH_TOKEN: remote.SOURCE_TIPS_AUTH_TOKEN }), true, 'hosted destinations still work');
+  } finally { if (navigatorDescriptor) Object.defineProperty(globalThis, 'navigator', navigatorDescriptor); else delete (globalThis as { navigator?: unknown }).navigator; }
   for (const env of [{ SOURCE_TIPS_DATABASE_URL: 'file:.data/archive.db' }, { SOURCE_TIPS_DATABASE_URL: 'libsql://same-host', TURSO_DATABASE_URL: 'https://same-host', SOURCE_TIPS_AUTH_TOKEN: 'test' }, { SOURCE_TIPS_DATABASE_URL: 'https://user:secret@example.org', SOURCE_TIPS_AUTH_TOKEN: 'test' }]) assert.throws(() => sourceTipDestination(env));
   assert.throws(() => validateSourceTip(new URLSearchParams({ ...valid, upload: 'file' })));
   assert.throws(() => validateSourceTip(new URLSearchParams('sourceUrl=https://example.org&sourceUrl=https://example.org')));
@@ -112,7 +121,7 @@ test('private queue throttles one trusted client atomically without storing addr
     const documentHeaders = new Headers(headers({ actionHeaders: new Headers(response.init?.headers) }));
     assert.equal(documentHeaders.get('Retry-After'), '600'); assert.equal(documentHeaders.get('Cache-Control'), 'no-store');
     assert.ok(await queueSourceTip(tip, '192.0.2.2', env));
-    await assert.rejects(queueSourceTip(tip, undefined, { ...env, NETLIFY: 'true' }));
+    await assert.rejects(queueSourceTip(tip, undefined, { ...env, NODE_ENV: 'production' }));
     await client.execute("UPDATE source_tips SET received_at = '2000-01-01T00:00:00.000Z'");
     assert.ok(await queueSourceTip(tip, '192.0.2.1', env));
   } finally { client.close(); for (const [key, value] of Object.entries(previous)) if (value === undefined) delete process.env[key]; else process.env[key] = value; await rm(folder, { recursive: true, force: true }); }
