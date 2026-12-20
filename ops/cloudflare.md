@@ -61,7 +61,9 @@ Data changes still go through the Turso console. They need no deploy.
 
 The React Router build hook splits PDFs over 25 MiB into 16 MiB parts under `build/client/pdf-parts/` and writes their sizes and SHA-256 digests to an index there. Only the build copies change. The Worker serves the original `/saln/` URLs (including the 2016 and 2019 Rodrigo Duterte PDFs) with byte ranges, HEAD and conditional requests. Smaller PDFs stay ordinary assets. These files require no R2 uploads.
 
-The Worker runs before assets so HTTP requests for pages and PDFs redirect to HTTPS. Local development and loopback testing allow HTTP.
+The Worker runs before assets for pages, so HTTP requests redirect to HTTPS. Folders that hold only static files (`/assets`, `/officials`, `/resource_images` and the `/saln` folders) are excluded in `run_worker_first`, so their requests skip the Worker and stay free. Local development and loopback testing allow HTTP.
+
+An excluded path never reaches the Worker, even when no file exists there. Do not exclude `/saln/rodrigo-duterte`, which holds the two PDFs only the Worker can serve. When a new folder of PDFs is added under `public/saln`, add it to the list. `tests/worker-first.test.ts` fails if an entry would hide an oversized PDF.
 
 ## Local
 
