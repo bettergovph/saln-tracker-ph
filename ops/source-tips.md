@@ -4,7 +4,7 @@ The Source Tip form sends a URL, explanation, optional contact and optional Pers
 
 Set server-only `SOURCE_TIPS_DATABASE_URL` and `SOURCE_TIPS_AUTH_TOKEN` for a dedicated private Turso database. Do not use the Archive database or token. The app rejects the same file path or remote hostname, including HTTPS/libSQL aliases. Give reviewers authenticated access to that private destination through Turso's native console. Do not expose the queue through a public route, dump, analytics event or Git file.
 
-Set a separate server-only `SOURCE_TIPS_RATE_LIMIT_SECRET` of at least 32 random characters. Netlify supplies the trusted client address through the action context. The app stores its HMAC, never the address, and accepts at most five tips from that client in ten minutes. The check and insertion use the same private write transaction. Request headers cannot change the limit. Both form and enhanced `.data` submissions use this check. Explicit local file queues without a Netlify context share one local development limit.
+Set a separate server-only `SOURCE_TIPS_RATE_LIMIT_SECRET` of at least 32 random characters. Cloudflare sets the trusted client address in the `CF-Connecting-IP` header, and `workers/app.ts` passes it to the action context. The app stores its HMAC, never the address, and accepts at most five tips from that client in ten minutes. The check and insertion use the same private write transaction. Request headers cannot change the limit. Both form and enhanced `.data` submissions use this check. Explicit local file queues without a Netlify context share one local development limit.
 
 Create the local directory and initialize the private destination:
 
