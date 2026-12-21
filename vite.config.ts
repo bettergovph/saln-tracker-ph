@@ -15,6 +15,12 @@ const savedCopy = !recovery && process.env.WORKERS_CI_BRANCH && process.env.WORK
   ? { 'process.env.ARCHIVE_ENVIRONMENT': '"preview"', 'process.env.ARCHIVE_ADAPTER': '"local"' }
   : {};
 
+// Build variables live in the Cloudflare dashboard, so give main's build the public PostHog project key here. A value set there wins, and no other build gets one.
+if (process.env.WORKERS_CI_BRANCH === 'main') {
+  process.env.VITE_PUBLIC_POSTHOG_KEY ||= 'phc_Ouo6B349VA4dmxFH60gI6unsD3ZGOGtbntgw7JbionL';
+  process.env.VITE_PUBLIC_POSTHOG_HOST ||= 'https://us.i.posthog.com';
+}
+
 export default defineConfig({
   define: {
     'import.meta.env.SALN_RECOVERY': JSON.stringify(recovery),

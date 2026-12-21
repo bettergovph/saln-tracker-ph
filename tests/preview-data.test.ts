@@ -60,3 +60,22 @@ test('a Cloudflare preview build of a branch without Archive settings is built t
     assert.ok(!('process.env.ARCHIVE_ENVIRONMENT' in defined) && !('process.env.ARCHIVE_ADAPTER' in defined), JSON.stringify(other));
   }
 });
+
+test('only the main build gets the default PostHog project, and a set value wins', async () => {
+  const keys = ['WORKERS_CI_BRANCH', 'VITE_PUBLIC_POSTHOG_KEY', 'VITE_PUBLIC_POSTHOG_HOST'];
+  const saved = keys.map(key => [key, process.env[key]] as const);
+  const keyFor = async (env: Record<string, string>) => {
+    for (const key of keys) delete process.env[key];
+    Object.assign(process.env, env);
+    await loadConfigFromFile({ command: 'build', mode: 'production' }, new URL('../vite.config.ts', import.meta.url).pathname);
+    return process.env.VITE_PUBLIC_POSTHOG_KEY;
+  };
+  try {
+    assert.match(await keyFor({ WORKERS_CI_BRANCH: 'main' }) ?? '', /^phc_/);
+    assert.equal(await keyFor({ WORKERS_CI_BRANCH: 'main', VITE_PUBLIC_POSTHOG_KEY: 'from-dashboard' }), 'from-dashboard');
+    assert.equal(await keyFor({ WORKERS_CI_BRANCH: 'feat/example' }), undefined);
+    assert.equal(await keyFor({}), undefined);
+  } finally {
+    for (const [key, value] of saved) value === undefined ? delete process.env[key] : (process.env[key] = value);
+  }
+});
