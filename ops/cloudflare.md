@@ -53,7 +53,7 @@ Set these under **Settings → Variables and secrets**, never in the repository.
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | secret | read-only bucket credentials |
 | `SOURCE_TIPS_DATABASE_URL` | variable | the separate private database |
 | `SOURCE_TIPS_AUTH_TOKEN`, `SOURCE_TIPS_RATE_LIMIT_SECRET` | secret | the private token and a key of 32 or more characters |
-| `VITE_PUBLIC_POSTHOG_KEY`, `VITE_PUBLIC_POSTHOG_HOST` | build variable | analytics, read at build time |
+| `VITE_PUBLIC_POSTHOG_KEY`, `VITE_PUBLIC_POSTHOG_HOST` | build variable, optional | analytics, read at build time. `vite.config.ts` supplies the public project for `main` builds; set these only to override it |
 
 Data changes still go through the Turso console. They need no deploy.
 
