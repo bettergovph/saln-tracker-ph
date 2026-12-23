@@ -88,12 +88,12 @@ function LegacyCard({ profile, year, featured }: { profile: LegacyProfile; year:
   </article>;
 }
 
+// Feature whoever holds each office now. An office with nobody active is left out (a vacancy), and two active holders mean the data is ambiguous, so nobody is featured.
 function featuredExecutives(profiles: LegacyProfile[]) {
   const presidents = profiles.filter(profile => executiveRole(profile) === 'president');
   const vicePresidents = profiles.filter(profile => executiveRole(profile) === 'vice-president');
-  if (presidents.length === 1 && vicePresidents.length === 1) {
-    return { president: presidents[0], vicePresident: vicePresidents[0] };
-  }
+  if (presidents.length > 1 || vicePresidents.length > 1 || presidents.length + vicePresidents.length === 0) return;
+  return { president: presidents[0], vicePresident: vicePresidents[0] };
 }
 
 export function LegacyDirectory({ data, query = '', filters = { q: query, branch: '', status: '', year: '' }, options }: {
@@ -123,9 +123,9 @@ export function LegacyDirectory({ data, query = '', filters = { q: query, branch
     <PageMasthead variant="hero" title={salnExplorerHeading} lede="Browse public officials and open their SALN entries and sources." context={{ left: 'Statements of Assets, Liabilities and Net Worth', right: yearRange }} />
     <div className="archive-container space-y-6 py-5 md:py-7">
       {featured && <section aria-label="Executive Branch">
-        <div className="official-featured">
-          <LegacyCard profile={featured.president} year="" featured="president" />
-          <LegacyCard profile={featured.vicePresident} year="" featured="vice-president" />
+        <div className={featured.president && featured.vicePresident ? 'official-featured' : 'official-featured official-featured-single'}>
+          {featured.president && <LegacyCard profile={featured.president} year="" featured="president" />}
+          {featured.vicePresident && <LegacyCard profile={featured.vicePresident} year="" featured="vice-president" />}
         </div>
       </section>}
       <DirectoryPanel
