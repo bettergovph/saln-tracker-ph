@@ -32,14 +32,16 @@ test('snapshot aliases reject mutation requests through router dispatch with sup
   await assert.rejects(handler.queryRoute(new Request('http://localhost/data/private.json', { method: 'POST' })), error => error instanceof Response && error.status === 404);
 });
 
-test('build checks allow Netlify deploy contexts and validate explicitly configured staging without writes', () => {
-  const staging = { NETLIFY: 'true', CONTEXT: 'branch-deploy', BRANCH: 'develop', ARCHIVE_ENVIRONMENT: 'staging', ARCHIVE_ADAPTER: 'turso', ARCHIVE_STORAGE: 'r2', TURSO_DATABASE_URL: 'libsql://archive-staging.example.invalid', TURSO_AUTH_TOKEN: 'synthetic-read-token', STAGING_TURSO_HOST: 'archive-staging.example.invalid', R2_ENDPOINT: 'https://r2.example.invalid', STAGING_R2_ENDPOINT: 'https://r2.example.invalid', R2_BUCKET: 'documents-staging', STAGING_R2_BUCKET: 'documents-staging', R2_ACCESS_KEY_ID: 'synthetic-read-key', R2_SECRET_ACCESS_KEY: 'synthetic-read-secret', SOURCE_TIPS_DATABASE_URL: 'libsql://tips-staging.example.invalid', SOURCE_TIPS_AUTH_TOKEN: 'synthetic-private-token', SOURCE_TIPS_RATE_LIMIT_SECRET: 'synthetic-private-rate-key-at-least-32-characters', STAGING_SOURCE_TIPS_HOST: 'tips-staging.example.invalid' };
+test('build checks allow Workers Builds branches and validate explicitly configured staging without writes', () => {
+  const staging = { WORKERS_CI: '1', WORKERS_CI_BRANCH: 'develop', ARCHIVE_ENVIRONMENT: 'staging', ARCHIVE_ADAPTER: 'turso', ARCHIVE_STORAGE: 'r2', TURSO_DATABASE_URL: 'libsql://archive-staging.example.invalid', TURSO_AUTH_TOKEN: 'synthetic-read-token', STAGING_TURSO_HOST: 'archive-staging.example.invalid', R2_ENDPOINT: 'https://r2.example.invalid', STAGING_R2_ENDPOINT: 'https://r2.example.invalid', R2_BUCKET: 'documents-staging', STAGING_R2_BUCKET: 'documents-staging', R2_ACCESS_KEY_ID: 'synthetic-read-key', R2_SECRET_ACCESS_KEY: 'synthetic-read-secret', SOURCE_TIPS_DATABASE_URL: 'libsql://tips-staging.example.invalid', SOURCE_TIPS_AUTH_TOKEN: 'synthetic-private-token', SOURCE_TIPS_RATE_LIMIT_SECRET: 'synthetic-private-rate-key-at-least-32-characters', STAGING_SOURCE_TIPS_HOST: 'tips-staging.example.invalid' };
   assert.doesNotThrow(() => checkDevelopEnvironment(staging));
-  for (const context of ['deploy-preview', 'branch-deploy', 'dev']) {
-    assert.doesNotThrow(() => checkDevelopEnvironment({ NETLIFY: 'true', CONTEXT: context, BRANCH: 'feat/example' }));
-    assert.doesNotThrow(() => checkDevelopEnvironment({ ...staging, CONTEXT: context, BRANCH: 'feat/example' }));
+  for (const branch of ['develop', 'feat/example']) {
+    assert.doesNotThrow(() => checkDevelopEnvironment({ WORKERS_CI: '1', WORKERS_CI_BRANCH: branch }));
+    assert.doesNotThrow(() => checkDevelopEnvironment({ ...staging, WORKERS_CI_BRANCH: branch }));
   }
-  assert.doesNotThrow(() => checkDevelopEnvironment({ ...staging, BRANCH: 'main' }));
+  // The production branch and local builds skip the staging checks, even with unreviewed targets.
+  assert.doesNotThrow(() => checkDevelopEnvironment({ ...staging, WORKERS_CI_BRANCH: 'main', TURSO_DATABASE_URL: 'libsql://production.example.invalid' }));
+  assert.doesNotThrow(() => checkDevelopEnvironment({ ...staging, WORKERS_CI: undefined, TURSO_DATABASE_URL: 'libsql://production.example.invalid' }));
   for (const [urlKey, hostKey, target] of [
     ['TURSO_DATABASE_URL', 'STAGING_TURSO_HOST', 'archive-staging.example.invalid'],
     ['SOURCE_TIPS_DATABASE_URL', 'STAGING_SOURCE_TIPS_HOST', 'tips-staging.example.invalid'],
@@ -59,7 +61,7 @@ test('build checks allow Netlify deploy contexts and validate explicitly configu
   }
   for (const changed of [{ R2_ENDPOINT: 'https://other-account.example.invalid' }, { STAGING_R2_ENDPOINT: '' }, { R2_ENDPOINT: 'https://r2.example.invalid/unreviewed-path' }, { SOURCE_TIPS_RATE_LIMIT_SECRET: '' }, { ARCHIVE_ADAPTER: 'firebase' }, { TURSO_DATABASE_URL: 'libsql://production.example.invalid' }, { R2_BUCKET: 'production' }, { SOURCE_TIPS_DATABASE_URL: staging.TURSO_DATABASE_URL }, { SOURCE_TIPS_AUTH_TOKEN: staging.TURSO_AUTH_TOKEN }, { VITE_DATABASE_TOKEN: 'synthetic-exposure' }, { PRODUCTION_R2_SECRET_ACCESS_KEY: 'synthetic-exposure' }]) assert.throws(() => checkDevelopEnvironment({ ...staging, ...changed }));
   assert.doesNotThrow(() => checkDevelopEnvironment({}));
-  assert.doesNotThrow(() => checkDevelopEnvironment({ NETLIFY: 'true', CONTEXT: 'production' }));
+  assert.doesNotThrow(() => checkDevelopEnvironment({ WORKERS_CI: '1', WORKERS_CI_BRANCH: 'main' }));
 });
 
 test('snapshot aliases use the release pair without a database and immutable versions survive later imports', async () => {

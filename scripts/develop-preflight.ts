@@ -6,9 +6,12 @@ import { serializePublicSnapshot } from '../app/archive/snapshot.server';
 import release from '../data/release/public-snapshot.json';
 import { sourceTipDestination } from '../app/db/source-tips.server';
 
-/** Configuration checks only. Builds never open a database or write an object. */
+/**
+ * Configuration checks only. Builds never open a database or write an object.
+ * Workers Builds sets WORKERS_CI=1 and WORKERS_CI_BRANCH at build time; `main` is the production branch.
+ */
 export function checkDevelopEnvironment(env: NodeJS.ProcessEnv) {
-  if (env.NETLIFY !== 'true' || env.CONTEXT === 'production' || env.ARCHIVE_ENVIRONMENT !== 'staging') return;
+  if (env.WORKERS_CI !== '1' || env.WORKERS_CI_BRANCH === 'main' || env.ARCHIVE_ENVIRONMENT !== 'staging') return;
   if (env.ARCHIVE_ENVIRONMENT !== 'staging' || env.ARCHIVE_ADAPTER !== 'turso' || env.ARCHIVE_STORAGE !== 'r2') throw new Error('Develop requires the staging Turso/R2 Archive');
   const host = (value: string | undefined) => {
     if (!value) throw new Error('A staging database URL is required');

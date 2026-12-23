@@ -6,7 +6,7 @@ Current status: **accepted**. The maintainer accepted develop, and the redesign 
 
 When reviewed Filing manifests enter the plan, add `--sources .data/acceptance/source-files.json`. Its private format is `{"sourceFiles":{"<path-in-plan.manifests>":"<local-acquired-file>"}}`. Supply one file for each Filing manifest. The rehearsal verifies its signature, size and checksum through the shared importer, stores it in temporary local storage, and passes the same bytes and storage on replay. Missing or incorrect bytes fail verification. Private acquisition paths and source bytes do not enter the public report or Git.
 
-To check a named deployment, append its origin and exact commit: `npm run archive:verify-release -- .data/acceptance/live-report.json https://develop--<site>.netlify.app <commit-sha>`. The verifier reads the revision header, public JSON, core pages, eligible profiles, aliases, every approved legacy PDF redirect, unknown-route response and all declared document checksums. Legacy URLs must return a one-hop 301 to the exact same-origin canonical destination. A mismatch stops verification. It does not submit a live Source Tip or change provider state. `/ping` keeps its existing `pong` response and adds the build revision header.
+To check a named deployment, append its origin and exact commit: `npm run archive:verify-release -- .data/acceptance/live-report.json <develop-preview-origin> <commit-sha>`. The verifier reads the revision header, public JSON, core pages, eligible profiles, aliases, every approved legacy PDF redirect, unknown-route response and all declared document checksums. Legacy URLs must return a one-hop 301 to the exact same-origin canonical destination. A mismatch stops verification. It does not submit a live Source Tip or change provider state. `/ping` keeps its existing `pong` response and adds the build revision header.
 
 As-is migration is independent of editorial review. Verify the complete legacy capture against Turso with `archive:prepare-legacy-copy` and its verification SQL, then check every legacy profile and source link. Keep all existing Git-held PDFs available at their original paths. R2 mappings are required before removing those copies, not before displaying migrated records. The checks below target the separate reviewed Archive at `?view=reviewed`; its counts do not describe legacy coverage.
 
@@ -18,7 +18,7 @@ The fixed [stage-one plan](../data/release/stage-one.json) describes **reviewed 
 
 | Gate | Evidence to record | Result before the 2026-12-08 release |
 | --- | --- | --- |
-| Exact release | Deployed SHA, branch URL, Netlify deploy ID; build/typecheck/test results for that SHA | Pending live deployment |
+| Exact release | Deployed SHA, branch preview URL, Worker version ID and `WORKERS_CI_COMMIT_SHA`; build/typecheck/test results for that SHA | Pending live deployment |
 | Dependencies | Fresh full and production-only audits for the exact lock; every advisory has a current call-path disposition in [the security record](dependency-security.md) | Local update and assessment; repeat before promotion |
 | Isolation | Archive/private database IDs and hosts, R2 account/bucket, actual credential grants distinct from production | Pending |
 | Empty staging migration | Staging creation/migration record and exact ledger matching plan | Local rehearsal only |

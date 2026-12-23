@@ -12,13 +12,23 @@ const tips = sqliteTable('source_tips', {
 });
 export interface SourceTipInput { sourceUrl: string; explanation: string; contact: string; personHint: string }
 
+/**
+ * True unless this is a local Node script, test or Vite dev server, so any doubt fails closed.
+ * `import.meta.env.PROD` is fixed to true in every built Worker bundle. The other signals cover a
+ * `NODE_ENV=production` host and any Workers runtime (workerd cannot open a `file:` database anyway).
+ */
+function deployedRuntime(env: NodeJS.ProcessEnv) {
+  const workers = globalThis.navigator?.userAgent === 'Cloudflare-Workers';
+  return env.NODE_ENV === 'production' || import.meta.env?.PROD === true || workers;
+}
+
 export function sourceTipDestination(env: NodeJS.ProcessEnv = process.env) {
   const url = env.SOURCE_TIPS_DATABASE_URL;
   if (!url) throw new Error('Source Tips destination is not configured');
   const normalized = (value: string) => value.startsWith('file:') ? fileURLToPath(new URL(value.slice(5), pathToFileURL(`${process.cwd()}/`))) : new URL(value).hostname.toLowerCase().replace(/\.$/, '');
   if (normalized(url) === normalized(env.TURSO_DATABASE_URL || 'file:.data/archive.db')) throw new Error('Source Tips require a separate private database');
   if (url.startsWith('file:')) {
-    if (env.NETLIFY === 'true' || env.SITE_ID || env.NODE_ENV === 'production') throw new Error('Deployed Source Tips require a hosted private database');
+    if (deployedRuntime(env)) throw new Error('Deployed Source Tips require a hosted private database');
     return { url };
   }
   const parsed = new URL(url);
@@ -32,7 +42,7 @@ export function sourceTipsConfigured(env: NodeJS.ProcessEnv = process.env) {
 }
 
 function sourceTipRateKey(trustedIp: unknown, env: NodeJS.ProcessEnv) {
-  const local = env.SOURCE_TIPS_DATABASE_URL?.startsWith('file:') && env.NETLIFY !== 'true';
+  const local = env.SOURCE_TIPS_DATABASE_URL?.startsWith('file:') && !deployedRuntime(env);
   if (local && (trustedIp === undefined || (env.SOURCE_TIPS_RATE_LIMIT_SECRET?.length ?? 0) < 32)) return 'local-development';
   if (typeof trustedIp !== 'string' || !isIP(trustedIp) || (env.SOURCE_TIPS_RATE_LIMIT_SECRET?.length ?? 0) < 32) throw new Error('Trusted client address and private rate-limit key are required');
   return createHmac('sha256', env.SOURCE_TIPS_RATE_LIMIT_SECRET!).update(trustedIp).digest('hex');

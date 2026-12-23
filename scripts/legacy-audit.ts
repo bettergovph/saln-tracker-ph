@@ -112,6 +112,7 @@ export async function buildLegacyAudit(documents: LegacyAuditDocument[], publicD
       try {
         const url = new URL(sourceUrl, "https://saln.bettergov.ph");
         if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password) {
+          // The old Netlify host stays listed on purpose: legacy records may still link to it, and the audit must classify those links.
           if (!url.port && ["saln.bettergov.ph", "saln-tracker-ph.netlify.app"].includes(url.hostname) && url.pathname.startsWith("/saln/")) {
             candidateKind = "repository_pdf";
             candidatePdf = pdfs.find(row => row.publicPath === decodeURIComponent(url.pathname));

@@ -2,7 +2,7 @@ User-agent: *
 Allow: /
 
 # Sitemap
-Sitemap: https://saln-tracker-ph.netlify.app/sitemap.xml
+Sitemap: https://saln.bettergov.ph/sitemap.xml
 
 # Crawl-delay for polite crawling
 Crawl-delay: 1
