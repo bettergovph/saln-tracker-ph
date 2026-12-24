@@ -1,9 +1,9 @@
 name: SALN watch
 
-# Weekly, read-only look for news of new SALN releases. It opens an issue per story and never changes the site.
+# Daily, read-only look for news of new SALN releases. It opens an issue per story and never changes the site.
 on:
   schedule:
-    - cron: '0 1 * * 1'
+    - cron: '0 1 * * *'
   workflow_dispatch:
     inputs:
       dry_run:

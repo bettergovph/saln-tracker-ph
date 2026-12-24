@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 
-// Weekly look for news of new SALN releases by any public official. It only reads a public news feed and opens one GitHub issue per story; it never touches the site or its data.
+// Daily look for news of new SALN releases by any public official. It only reads a public news feed and opens one GitHub issue per story; it never touches the site or its data.
 export type Lead = { key: string; title: string; url: string; note: string };
 
 const NEWS_FEED = 'https://news.google.com/rss/search?q=SALN+when:14d&hl=en-PH&gl=PH&ceid=PH:en';
@@ -9,7 +9,7 @@ const MAX_ISSUES = 5;
 
 const decode = (text: string) => text.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 
-export function newsLeads(rss: string, now: Date, days = 10): Lead[] {
+export function newsLeads(rss: string, now: Date, days = 3): Lead[] {
   const leads: Lead[] = [];
   for (const [, item] of rss.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const title = decode(item.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '').replace(/\s+/g, ' ').trim().slice(0, 150);
@@ -46,11 +46,11 @@ async function main() {
   const reported = dryRun ? new Set<string>() : await reportedKeys();
   const fresh = leads.filter(lead => !reported.has(lead.key));
   console.log(`${leads.length} lead(s), ${fresh.length} new${dryRun ? ' (dry run, nothing filed)' : ''}.`);
-  if (!dryRun) await github('/labels', { method: 'POST', body: JSON.stringify({ name: 'saln-watch', color: '1d76db', description: 'Possible news of new SALN releases, found by the weekly search' }) });
+  if (!dryRun) await github('/labels', { method: 'POST', body: JSON.stringify({ name: 'saln-watch', color: '1d76db', description: 'Possible news of new SALN releases, found by the daily search' }) });
   for (const lead of fresh.slice(0, MAX_ISSUES)) {
     console.log(`- ${lead.title}\n  ${lead.url}`);
     if (dryRun) continue;
-    const body = `${lead.note}\n\nSource: ${lead.url}\n\nFound by the weekly SALN news search. Nothing on the site has changed. Read the source first: a headline is not a verified filing, and any change to the archive goes through the usual reviewed route.\n\n<!-- saln-watch:${lead.key} -->`;
+    const body = `${lead.note}\n\nSource: ${lead.url}\n\nFound by the daily SALN news search. Nothing on the site has changed. Read the source first: a headline is not a verified filing, and any change to the archive goes through the usual reviewed route.\n\n<!-- saln-watch:${lead.key} -->`;
     await github('/issues', { method: 'POST', body: JSON.stringify({ title: lead.title.slice(0, 200), body, labels: ['saln-watch'] }) });
   }
   if (fresh.length > MAX_ISSUES) console.log(`${fresh.length - MAX_ISSUES} more lead(s) held for the next run.`);
