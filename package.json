@@ -23,7 +23,8 @@
     "build:develop": "node --import tsx scripts/develop-preflight.ts && npm run build",
     "archive:verify-release": "node --import tsx scripts/verify-release.ts",
     "archive:verify-recovery": "node --import tsx scripts/verify-recovery.ts",
-    "archive:verify-retirement": "node --import tsx scripts/verify-retirement.ts"
+    "archive:verify-retirement": "node --import tsx scripts/verify-retirement.ts",
+    "watch:saln": "node --import tsx scripts/saln-watch.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1141.0",
