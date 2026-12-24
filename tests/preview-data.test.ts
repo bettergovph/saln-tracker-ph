@@ -16,7 +16,6 @@ test('the configured local preview shows all saved Home and profile records with
   try {
     const listing = await (await home(routeArgs({ request: new Request('http://localhost/'), params: {}, context: {} }, '/'))).data.records;
     assert.ok(listing.legacy, 'The configured preview must load the saved public records');
-    assert.equal(listing.legacy.capturedAt, baseline.capturedAt);
     for (const profile of baseline.profiles) {
       const shown: import("../app/db/legacy.server").LegacyProfile = listing.legacy.profiles.find(item => item.id === profile.id)!;
       assert.deepEqual({ ...shown, saln_records: shown.saln_records.slice(0, profile.saln_records.length) }, profile);

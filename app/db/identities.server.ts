@@ -82,6 +82,6 @@ export async function writeReviewedIdentities(db: ArchiveWriter, manifestId: str
     const [document] = await db.select().from(schema.sourceDocuments).where(and(eq(schema.sourceDocuments.id, row.sourceDocumentId), eq(schema.sourceDocuments.sha256, row.sha256)));
     if (!document || document.mediaType !== "application/pdf") throw new Error("Legacy PDF must match an acquired PDF Source Document's exact checksum");
   }
-  const missingDocuments = missingRows(await db.select().from(schema.legacyDocuments), documents, row => row.path, "Legacy document", verifyOnly);
-  if (missingDocuments.length) await db.insert(schema.legacyDocuments).values(missingDocuments);
+  const missingDocuments = missingRows(await db.select().from(schema.documentPath), documents, row => row.path, "Legacy document", verifyOnly);
+  if (missingDocuments.length) await db.insert(schema.documentPath).values(missingDocuments);
 }

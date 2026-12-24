@@ -12,8 +12,7 @@ import { filterLegacyProfiles } from '../app/archive/legacy-directory';
 import { officialPortraits } from '../app/design/official-portraits';
 import { connectArchive } from '../app/db/client.server';
 import { migrateArchive } from '../scripts/migrate';
-import { legacyCopySchema } from '../scripts/legacy-copy';
-import { typedFirestoreValue } from '../scripts/legacy-capture';
+import { storeOfficials } from './stored-officials';
 import { closeArchive } from '../app/archive/archive.server';
 import { exportPublicSnapshot } from '../app/archive/snapshot.server';
 import { applyReviewedManifest } from '../app/db/manifests.server';
@@ -66,31 +65,28 @@ test('headings show the reporting date when it is not the December 31 year-end o
   assert.deepEqual(headings([entry(2019, 'as of December 31, 2019'), entry(2020, 'as of December 31, 2020'), entry(2021, null)]), ['2021 SALN entry', '2020 SALN entry', '2019 SALN entry']);
 });
 
-test('legacy profiles without a stored slug keep their document ID routes and neighboring profiles', async () => {
+test('a profile ID wins over another profile’s stored slug, and a stored slug redirects to its ID', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'saln-legacy-slug-'));
   const url = `file:${join(directory, 'archive.db')}`, { client, db } = connectArchive({ url });
   const previous = { ARCHIVE_ADAPTER: process.env.ARCHIVE_ADAPTER, TURSO_DATABASE_URL: process.env.TURSO_DATABASE_URL, TURSO_AUTH_TOKEN: process.env.TURSO_AUTH_TOKEN };
-  const documents = [
-    { id: 'neighbor', path: 'officials/neighbor', data: typedFirestoreValue({ name: 'Neighbor', slug: 'neighbor-slug', saln_records: [] }) },
-    { id: 'collision-neighbor', path: 'officials/collision-neighbor', data: typedFirestoreValue({ name: 'Stored slug matches another document ID', slug: 'fallback-0', saln_records: [] }) },
-    ...['shared-one', 'shared-two'].map(id => ({ id, path: `officials/${id}`, data: typedFirestoreValue({ name: id, slug: 'shared-slug', saln_records: [] }) })),
-    ...[undefined, null, ''].map((slug, index) => ({ id: `fallback-${index}`, path: `officials/fallback-${index}`, data: typedFirestoreValue({ name: `Fallback ${index}`, ...(slug === undefined ? {} : { slug }), saln_records: [] }) })),
+  const officials = [
+    { id: 'collision', name: 'Stored slug matches another ID', slug: 'taken' },
+    { id: 'neighbor', name: 'Neighbor', slug: 'neighbor-slug' },
+    { id: 'taken', name: 'Taken', slug: 'taken-slug' },
   ];
   try {
     await migrateArchive(db);
-    await client.executeMultiple(legacyCopySchema.join(';'));
-    await client.execute({ sql: 'INSERT INTO legacy_firestore_captures VALUES (?, ?, ?, ?, ?, ?, ?)', args: ['a'.repeat(64), 'saln-tracker-ph', 'public_reader', '2026-10-18T00:00:00.000Z', documents.length, '{}', JSON.stringify(documents)] });
+    await storeOfficials(db, officials);
     Object.assign(process.env, { ARCHIVE_ADAPTER: 'turso', TURSO_DATABASE_URL: url }); delete process.env.TURSO_AUTH_TOKEN;
     const { loader: home } = await import('../app/routes/home');
     const { loader: person } = await import('../app/routes/official.$slug');
     const loaded = await (await home(routeArgs({ request: new Request('http://localhost/'), params: {}, context: {} }, '/'))).data.records;
-    assert.deepEqual(loaded.legacy?.profiles.map(row => [row.id, row.slug]), [['neighbor', 'neighbor-slug'], ['collision-neighbor', 'fallback-0'], ['shared-one', 'shared-slug'], ['shared-two', 'shared-slug'], ['fallback-0', 'fallback-0'], ['fallback-1', 'fallback-1'], ['fallback-2', 'fallback-2']]);
-    for (const { id } of documents) {
+    assert.deepEqual(loaded.legacy?.profiles.map(row => [row.id, row.slug]), officials.map(row => [row.id, row.slug]));
+    for (const { id } of officials) {
       const { data: result } = await person(routeArgs({ request: new Request(`http://localhost/official/${id}`), params: { slug: id }, context: {} }, '/official/:slug'));
       assert.equal(result.legacy?.id, id);
     }
     await assert.rejects(person(routeArgs({ request: new Request('http://localhost/official/neighbor-slug?from=bookmark'), params: { slug: 'neighbor-slug' }, context: {} }, '/official/:slug')), error => error instanceof Response && error.status === 301 && error.headers.get('Location') === '/official/neighbor?from=bookmark');
-    await assert.rejects(person(routeArgs({ request: new Request('http://localhost/official/shared-slug'), params: { slug: 'shared-slug' }, context: {} }, '/official/:slug')), error => error instanceof Response && error.status === 404);
   } finally {
     await closeArchive(); client.close();
     for (const [key, value] of Object.entries(previous)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
@@ -98,15 +94,15 @@ test('legacy profiles without a stored slug keep their document ID routes and ne
   }
 });
 
-test('default profiles are served from the legacy capture without reading reviewed tables', async () => {
+test('default profiles are served from the officials tables without reading reviewed tables', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'saln-legacy-only-'));
-  const url = `file:${join(directory, 'archive.db')}`, { client } = connectArchive({ url });
+  const url = `file:${join(directory, 'archive.db')}`, { client, db } = connectArchive({ url });
   const previous = { ARCHIVE_ADAPTER: process.env.ARCHIVE_ADAPTER, TURSO_DATABASE_URL: process.env.TURSO_DATABASE_URL, TURSO_AUTH_TOKEN: process.env.TURSO_AUTH_TOKEN };
-  const documents = [{ id: 'only-legacy', path: 'officials/only-legacy', data: typedFirestoreValue({ name: 'Only Legacy', slug: 'only-slug', saln_records: [] }) }];
   try {
-    // No migrations: the reviewed tables do not exist, so any reviewed read would throw.
-    await client.executeMultiple(legacyCopySchema.join(';'));
-    await client.execute({ sql: 'INSERT INTO legacy_firestore_captures VALUES (?, ?, ?, ?, ?, ?, ?)', args: ['a'.repeat(64), 'saln-tracker-ph', 'public_reader', '2026-10-18T00:00:00.000Z', documents.length, '{}', JSON.stringify(documents)] });
+    await migrateArchive(db);
+    await storeOfficials(db, [{ id: 'only-legacy', name: 'Only Legacy', slug: 'only-slug' }]);
+    // Any reviewed read would now throw.
+    await client.execute('ALTER TABLE people RENAME TO people_unavailable');
     Object.assign(process.env, { ARCHIVE_ADAPTER: 'turso', TURSO_DATABASE_URL: url }); delete process.env.TURSO_AUTH_TOKEN;
     const { loader: person } = await import('../app/routes/official.$slug');
     const args = (slug: string, query = '') => routeArgs({ request: new Request(`http://localhost/official/${slug}${query}`), params: { slug }, context: {} }, '/official/:slug');
@@ -131,44 +127,9 @@ test('failed profile prefetches must not be stored, even when an exception has n
   }
 });
 
-test('unusable legacy public profiles stay isolated while the complete raw capture remains intact', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'saln-legacy-isolation-'));
-  const url = `file:${join(directory, 'archive.db')}`, { client, db } = connectArchive({ url });
-  const previous = { ARCHIVE_ADAPTER: process.env.ARCHIVE_ADAPTER, TURSO_DATABASE_URL: process.env.TURSO_DATABASE_URL, TURSO_AUTH_TOKEN: process.env.TURSO_AUTH_TOKEN };
-  const documents = [
-    ['healthy', { name: 'Healthy neighbor', slug: 'healthy', saln_records: [] }],
-    ['nameless', { slug: 'nameless', saln_records: [] }],
-    ['numeric-name', { name: 0, slug: 'numeric-name', saln_records: [] }],
-    ['numeric-slug', { name: 'Numeric slug', slug: 0, saln_records: [] }],
-    ['boolean-slug', { name: 'Boolean slug', slug: false, saln_records: [] }],
-    ['opaque-slug', { name: 'Opaque slug', slug: { original: 'retained' }, saln_records: [] }],
-    ['bad-record', { name: 'Unusable SALN entry', slug: 'bad-record', saln_records: [{ year: 'not-a-year' }] }],
-  ].map(([id, value]) => ({ id, path: `officials/${id}`, data: typedFirestoreValue(value) }));
-  const raw = JSON.stringify(documents);
-  try {
-    await migrateArchive(db); await client.executeMultiple(legacyCopySchema.join(';'));
-    await client.execute({ sql: 'INSERT INTO legacy_firestore_captures VALUES (?, ?, ?, ?, ?, ?, ?)', args: ['a'.repeat(64), 'saln-tracker-ph', 'public_reader', '2026-10-18T00:00:00.000Z', documents.length, '{}', raw] });
-    Object.assign(process.env, { ARCHIVE_ADAPTER: 'turso', TURSO_DATABASE_URL: url }); delete process.env.TURSO_AUTH_TOKEN;
-    const { loader: home } = await import('../app/routes/home');
-    const { loader: person } = await import('../app/routes/official.$slug');
-    const loaded = await (await home(routeArgs({ request: new Request('http://localhost/'), params: {}, context: {} }, '/'))).data.records;
-    assert.deepEqual(loaded.legacy?.profiles.map(row => [row.id, row.slug]), [['healthy', 'healthy'], ['numeric-slug', 'numeric-slug'], ['boolean-slug', 'boolean-slug'], ['opaque-slug', 'opaque-slug']]);
-    for (const id of ['healthy', 'numeric-slug', 'boolean-slug', 'opaque-slug']) {
-      const { data: result } = await person(routeArgs({ request: new Request(`http://localhost/official/${id}`), params: { slug: id }, context: {} }, '/official/:slug'));
-      assert.equal(result.legacy?.id, id);
-    }
-    await assert.rejects(person(routeArgs({ request: new Request('http://localhost/official/nameless'), params: { slug: 'nameless' }, context: {} }, '/official/:slug')), error => error instanceof Response && error.status === 404);
-    assert.deepEqual((await client.execute('SELECT document_count, documents_json FROM legacy_firestore_captures')).rows, [{ document_count: 7, documents_json: raw }]);
-  } finally {
-    await closeArchive(); client.close();
-    for (const [key, value] of Object.entries(previous)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
 test('legacy browsing groups current and former officials by branch with President and Vice President first', () => {
   const profile = (id: string, name: string, position: string, agency: string | null, status = 'active'): LegacyProfile => ({ id, slug: id, name, position, agency, status, term_start: null, term_end: null, saln_records: [] });
-  const data = { capturedAt: '2026-10-18T00:00:00.000Z', profiles: [
+  const data = { profiles: [
     profile('commissioner', 'A commissioner', 'Commissioner, Commission on Audit', 'CONSTITUTIONAL_COMMISSION'),
     profile('commissioner-elections', 'B commissioner', 'Commissioner, Commission on Elections', 'CONSTITUTIONAL_COMMISSION'),
     profile('chair-z', 'Z chairperson', 'Chairman, Commission on Audit', 'CONSTITUTIONAL_COMMISSION'),
@@ -239,14 +200,13 @@ test('Grace Poe shows her portrait and, once recorded as a former senator, group
   const section = (html: string, title: string) => html.match(new RegExp(`<section[^>]*aria-label="${title}"[^>]*>[\\s\\S]*?(?=<section[^>]*aria-label="|$)`))?.[0] ?? '';
   const names = (html: string) => [...html.matchAll(/<article[^>]*aria-label="([^"]+)"/g)].map(match => match[1]);
 
-  // Stored like the hosted capture: only a typed public profile, read back through the application.
+  // Stored in the hosted tables, then read back through the application.
   const directory = await mkdtemp(join(tmpdir(), 'saln-legacy-poe-'));
-  const url = `file:${join(directory, 'archive.db')}`, { client } = connectArchive({ url });
+  const url = `file:${join(directory, 'archive.db')}`, { client, db } = connectArchive({ url });
   const previous = { ARCHIVE_ADAPTER: process.env.ARCHIVE_ADAPTER, TURSO_DATABASE_URL: process.env.TURSO_DATABASE_URL, TURSO_AUTH_TOKEN: process.env.TURSO_AUTH_TOKEN };
   try {
-    await client.executeMultiple(legacyCopySchema.join(';'));
-    const documents = [former, sitting].map(({ id, ...fields }) => ({ id, path: `officials/${id}`, data: typedFirestoreValue(fields) }));
-    await client.execute({ sql: 'INSERT INTO legacy_firestore_captures VALUES (?, ?, ?, ?, ?, ?, ?)', args: ['b'.repeat(64), 'saln-tracker-ph', 'public_reader', '2026-12-15T00:00:01.000Z', documents.length, '{}', JSON.stringify(documents)] });
+    await migrateArchive(db);
+    await storeOfficials(db, [former, sitting]);
     Object.assign(process.env, { ARCHIVE_ADAPTER: 'turso', TURSO_DATABASE_URL: url }); delete process.env.TURSO_AUTH_TOKEN;
     const { readLegacyRecords } = await import('../app/db/legacy.server');
     const stored = (await readLegacyRecords())!.profiles.find(person => person.id === 'grace-poe')!;
@@ -257,7 +217,7 @@ test('Grace Poe shows her portrait and, once recorded as a former senator, group
     await rm(directory, { recursive: true, force: true });
   }
 
-  const data = { capturedAt: '2026-12-15T00:00:01.000Z', profiles: [former, sitting] };
+  const data = { profiles: [former, sitting] };
   const html = render(createElement(LegacyDirectory, { data }));
   assert.deepEqual(names(section(html, 'Former officials')), ['Grace Poe']);
   assert.deepEqual(names(section(html, 'Current officials')), ['Alan Peter Cayetano']);
@@ -290,7 +250,7 @@ test('the 11 newest profiles show their exact-ID portraits with credits, and any
   const card = (html: string, name: string) => html.match(new RegExp(`<article[^>]*aria-label="${escape(name)}"[^>]*>[\\s\\S]*?</article>`))?.[0] ?? '';
 
   const entries = Object.entries(names);
-  const directory = render(createElement(LegacyDirectory, { data: { capturedAt: '2026-12-15T00:00:04.000Z', profiles: entries.map(([id, name]) => profile(id, name)) } }));
+  const directory = render(createElement(LegacyDirectory, { data: { profiles: entries.map(([id, name]) => profile(id, name)) } }));
   for (const [id, name] of entries) {
     const portrait = officialPortraits[id];
     assert.ok(portrait, `${id} has a portrait`);
@@ -316,7 +276,7 @@ test('the 11 newest profiles show their exact-ID portraits with credits, and any
   // Only the exact ID matches: near misses and inherited property names keep the initials fallback.
   for (const [id, name, initials] of [['bong-revilla', 'Bong Revilla Jr.', 'BR'], ['gregorio-honasan-ii', 'Gregorio Honasan II', 'GH'], ['sonny-angara-2', 'Sonny Angara', 'SA'], ['constructor', 'Constructor Person', 'CP']]) {
     assert.equal(Object.hasOwn(officialPortraits, id), false, id);
-    const missing = render(createElement(LegacyDirectory, { data: { capturedAt: '2026-12-15T00:00:04.000Z', profiles: [profile(id, name)] } }));
+    const missing = render(createElement(LegacyDirectory, { data: { profiles: [profile(id, name)] } }));
     assert.doesNotMatch(card(missing, name), /<img/);
     assert.match(card(missing, name), new RegExp(`<span class="official-portrait" aria-hidden="true">${initials}</span>`));
     assert.doesNotMatch(render(createElement(LegacyPersonProfile, { profile: profile(id, name) })), /<img|<figcaption/);
@@ -390,14 +350,8 @@ test('home, directory and profile expose every migrated record without promoting
   const directory = await mkdtemp(join(tmpdir(), 'saln-legacy-display-'));
   const url = `file:${join(directory, 'archive.db')}`, { client, db } = connectArchive({ url });
   const prior = { ARCHIVE_ADAPTER: process.env.ARCHIVE_ADAPTER, TURSO_DATABASE_URL: process.env.TURSO_DATABASE_URL, TURSO_AUTH_TOKEN: process.env.TURSO_AUTH_TOKEN };
-  const saln = { year: 2024, total_assets: 1375378062.74, total_liabilities: 0, net_worth: 1375378062.74, date_filed: '2025-04-29', status: 'submitted', source_url: 'https://example.org/source.pdf', source_description: 'Legacy source', assets: [{ description: 'Recorded item', value: 1375378062.74 }], liabilities: [] };
-  const profile = { slug: 'short-slug', name: 'Legacy Person', position: 'Commissioner', agency: 'CONSTITUTIONAL_COMMISSION', status: 'active', saln_records: [saln, { ...saln, net_worth: 987.65, total_liabilities: null, source_url: 'javascript:alert(1)' }], privateContact: 'must-not-publish' };
-  const documents = [
-    { id: 'legacy-person', path: 'officials/legacy-person', data: typedFirestoreValue(profile) },
-    { id: 'without-records', path: 'officials/without-records', data: typedFirestoreValue({ slug: 'without-records', name: 'Without records' }) },
-    { id: 'opaque-records', path: 'officials/opaque-records', data: typedFirestoreValue({ slug: 'opaque-records', name: 'Opaque records', saln_records: { original: 'retained' } }) },
-    { id: 'null-records', path: 'officials/null-records', data: typedFirestoreValue({ slug: 'null-records', name: 'Null records', saln_records: null }) },
-  ];
+  const saln = { year: 2024, total_assets: 1375378062.74, total_liabilities: 0, net_worth: 1375378062.74, date_filed: '2025-04-29', status: 'submitted', source_url: 'https://example.org/source.pdf', source_description: 'Legacy source', assets: [{ description: 'Recorded item', value: 1375378062.74, source: null }], liabilities: [] };
+  const profile = { slug: 'short-slug', name: 'Legacy Person', position: 'Commissioner', agency: 'CONSTITUTIONAL_COMMISSION', status: 'active', saln_records: [saln, { ...saln, net_worth: 987.65, total_liabilities: null, source_url: 'javascript:alert(1)' }] };
   try {
     await migrateArchive(db);
     await applyReviewedManifest(db, { id: 'identities-legacy-display-test', version: 1, kind: 'identities', payload: {
@@ -405,9 +359,7 @@ test('home, directory and profile expose every migrated record without promoting
       legacyPeople: [{ person: { id: 'person-canonical', slug: 'canonical-person', canonicalName: 'Canonical Test Name', nameVariants: [] }, identifiers: [], slugs: ['legacy-person', 'short-slug', 'former-identifier'], sourceUrl: 'https://example.org/legacy-person' }], matches: [], documents: [],
     } });
     const before = await exportPublicSnapshot(db);
-    for (const sql of legacyCopySchema) await client.execute(sql);
-    await client.execute({ sql: 'INSERT INTO legacy_firestore_captures VALUES (?, ?, ?, ?, ?, ?, ?)', args: ['a'.repeat(64), 'saln-tracker-ph', 'public_reader', '2026-10-03T00:00:00.000Z', documents.length, '{}', JSON.stringify(documents)] });
-    await client.execute({ sql: 'INSERT INTO legacy_firestore_captures VALUES (?, ?, ?, ?, ?, ?, ?)', args: ['b'.repeat(64), 'saln-tracker-ph', 'public_reader', '2026-10-02T00:00:00.000Z', 1, '{}', JSON.stringify([{ ...documents[0], data: typedFirestoreValue({ ...profile, name: 'Old capture' }) }])] });
+    await storeOfficials(db, [{ id: 'legacy-person', ...profile }, { id: 'without-records', name: 'Without records' }]);
     Object.assign(process.env, { ARCHIVE_ADAPTER: 'turso', TURSO_DATABASE_URL: url }); delete process.env.TURSO_AUTH_TOKEN;
     const { loader: home } = await import('../app/routes/home');
     const { loader: people } = await import('../app/routes/people');
@@ -416,12 +368,10 @@ test('home, directory and profile expose every migrated record without promoting
     const homeData = await (await home(args('/'))).data.records;
     const legacy = homeData.legacy;
     assert.ok(legacy, 'Home must expose the migrated data instead of only the reviewed subset');
-    assert.equal(legacy.profiles.length, 4);
-    assert.deepEqual(legacy.profiles.slice(1).map(row => row.saln_records.length), [0, 0, 0]);
+    assert.equal(legacy.profiles.length, 2);
+    assert.deepEqual(legacy.profiles.slice(1).map(row => row.saln_records.length), [0]);
     assert.equal(legacy.profiles[0].saln_records.length, 2, 'Same-year entries must remain distinct');
-    assert.equal(legacy.profiles[0].name, 'Legacy Person', 'Only the latest capture is displayed');
     assert.deepEqual(legacy.profiles[0].saln_records.map(row => row.net_worth), [1375378062.74, 987.65]);
-    assert.ok(!JSON.stringify(homeData).includes('must-not-publish'));
     const listing = await (await home(args('/?q=Commissioner'))).data.records;
     assert.equal(listing.legacy?.profiles.length, 1);
     assert.equal((await (await home(args('/?q=absent'))).data.records).legacy?.profiles.length, 0);
@@ -455,13 +405,10 @@ test('home, directory and profile expose every migrated record without promoting
     assert.match(listingHtml, /href="\/official\/legacy-person"/);
     assert.doesNotMatch(listingHtml, /href="\/official\/short-slug"/);
     assert.doesNotMatch(listingHtml, /Totals not transcribed|Old capture/);
-    assert.equal((listingHtml.match(/No SALN entries recorded/g) ?? []).length, 3);
-    for (const id of ['without-records', 'opaque-records', 'null-records']) {
-      const { data: detail } = await person({ ...args(`/official/${id}`), params: { slug: id } });
-      assert.ok(detail.legacy);
-      assert.equal(detail.legacy.id, id);
-      assert.deepEqual(detail.legacy.saln_records, []);
-    }
+    assert.equal((listingHtml.match(/No SALN entries recorded/g) ?? []).length, 1);
+    const { data: empty } = await person({ ...args('/official/without-records'), params: { slug: 'without-records' } });
+    assert.equal(empty.legacy?.id, 'without-records');
+    assert.deepEqual(empty.legacy.saln_records, []);
     assert.match(listingHtml, /<form[^>]*action="\/"/);
     const searchHtml = render(createElement(LegacyDirectory, { data: listing.legacy!, query: 'Commissioner' }));
     assert.match(searchHtml, /<details[^>]*open=""/, 'Search results must expand their matching branch');
@@ -507,7 +454,7 @@ test('legacy totals and items format fractional-cent and large finite amounts', 
     };
     const detail = render(createElement(LegacyPersonProfile, { profile }));
     assert.equal(detail.split(expected).length - 1, 5, 'All totals and item amounts use the expected currency text');
-    const listing = render(createElement(LegacyDirectory, { data: { capturedAt: '2026-11-07T00:00:00.000Z', profiles: [profile] } }));
+    const listing = render(createElement(LegacyDirectory, { data: { profiles: [profile] } }));
     assert.equal(listing.split(expected).length - 1, 3, 'Directory totals use the same currency text');
   }
 });

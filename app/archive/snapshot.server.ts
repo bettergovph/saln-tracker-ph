@@ -122,8 +122,8 @@ async function readSnapshotData(db: ArchiveDatabase) {
       { kind: "identifier" as const, value: row.id, personId: row.id }, { kind: "slug" as const, value: row.slug, personId: row.id },
     ])].map(row => ({ ...row, personId: resolveIdentity(row.personId, matches) }));
     const personAliases = [...new Map(aliases.map(row => [`${row.kind}:${row.value}`, row])).values()].sort((a, b) => a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : a.value < b.value ? -1 : a.value > b.value ? 1 : 0);
-    const legacyDocuments = await tx.select({ path: schema.legacyDocuments.path, sourceDocumentId: schema.legacyDocuments.sourceDocumentId, sha256: schema.legacyDocuments.sha256 })
-      .from(schema.legacyDocuments).where(inArray(schema.legacyDocuments.sourceDocumentId, sourceDocuments.map(row => row.id))).orderBy(schema.legacyDocuments.path);
+    const legacyDocuments = await tx.select({ path: schema.documentPath.path, sourceDocumentId: schema.documentPath.sourceDocumentId, sha256: schema.documentPath.sha256 })
+      .from(schema.documentPath).where(inArray(schema.documentPath.sourceDocumentId, sourceDocuments.map(row => row.id))).orderBy(schema.documentPath.path);
     const rosterSnapshots = (await readRosterSnapshots(tx)).map(snapshot => ({ ...snapshot, members: snapshot.members.filter(member => tenures.some(tenure => tenure.id === member.tenureId)).map(member => ({ ...member, citations: [...member.citations].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).map(source => ({ ...source, supports: [...source.supports].sort() })) })) }));
     return { people, personNames, offices, tenures, constituencies, jurisdictions, jurisdictionRelationships, electoralTerms, citations, tenureCitations, filings, sourceDocuments: withTranscriptionLevels(sourceDocuments, financialSummaries), editorialCorrections, identityMatches, personAliases, legacyDocuments, rosterSnapshots, financialSummaries, secondaryReports };
   });

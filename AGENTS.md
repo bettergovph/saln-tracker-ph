@@ -11,11 +11,11 @@ Most confusion here comes from mixing these up. Settle which one a task concerns
 | | Legacy Records | Reviewed Archive |
 | --- | --- | --- |
 | Shown at | `/`, `/official/:slug` (the default) | the same pages and `/people` with `?view=reviewed`, plus `/documents/*` and `/data/*` |
-| Source | an as-is copy of the old Firebase data | reviewed manifests, such as those in `data/reviewed/` |
+| Source | tables such as `official` and `saln`, first filled as-is from the old Firebase data | reviewed manifests, such as those in `data/reviewed/` |
 | Code | `app/db/legacy.server.ts`, `app/components/LegacyRecords.tsx` | `app/db/people.server.ts` and the modules it uses, read through the `Archive` interface in `app/archive/types.ts`; manifest importers in `app/db/` are called by `scripts/` |
-| Rule | preserve every value exactly | publish only what cited evidence supports |
+| Rule | keep every value exactly unless a sourced data change replaces it | publish only what cited evidence supports |
 
-Reviewed data can also appear without `?view=reviewed`: on a profile with no matching Legacy Record, on `/people` with any filter besides `q`, and on `/` when the database has no legacy copy.
+Reviewed data can also appear without `?view=reviewed`: on a profile with no matching Legacy Record, on `/people` with any filter besides `q`, and on `/` when the `official` table is empty.
 
 A legacy value becomes a reviewed fact only through source review and a manifest.
 
@@ -49,6 +49,7 @@ The reviewed view is always empty in that mode. To see reviewed data, run agains
 - Default pages use plain SALN wording, with no migration labels or data-mode switch.
 
 **Changing data**
+- Change what the default pages show with a numbered, sourced SQL file in `data/changes/`, never by editing the saved Firebase copy. Follow `ops/data-changes.md`.
 - An applied manifest is immutable. Correct published metadata with a new `correction` manifest, and change identity links with an `identities` manifest. Source checksums, file bytes and storage keys cannot be corrected.
 - After `npm run db:generate`, write the matching `drizzle/NNNN_down.sql` by hand. When a migration rebuilds a table, copy `rowid` explicitly, because replay depends on insertion order.
 - Add new files under `public/data/<version>/` and keep existing versions unchanged. Keep the PDFs in `public/saln/` at their current URLs.

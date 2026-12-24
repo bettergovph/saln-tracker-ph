@@ -35,5 +35,5 @@ const archive: Archive = {
 
 export async function getArchive() { return archive; }
 export async function readLegacyRecords() {
-  return { capturedAt: saved.capturedAt, profiles: previewProfiles(saved.profiles) };
+  return { profiles: previewProfiles(saved.profiles) };
 }

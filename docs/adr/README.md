@@ -16,4 +16,5 @@ that behavior. The [glossary](../../CONTEXT.md) owns domain terms; the
 | Reviewing Legacy Records during migration | [0008: Re-review legacy records during migration](0008-re-review-legacy-records-during-migration.md) (legacy display superseded by 0011) |
 | Tenure evidence and attributable articles | [0009: Allow attributable articles to verify tenure](0009-allow-articles-to-verify-tenure.md) |
 | Reviewed metadata publication | [0010: Publish metadata changes through reviewed manifests](0010-publish-metadata-changes-through-reviewed-manifests.md) |
-| Preserved legacy profiles, entries, and totals | [0011: Show preserved legacy records with review labels](0011-show-preserved-legacy-records-with-review-labels.md) (the visible labels were later dropped) |
+| Preserved legacy profiles, entries, and totals | [0011: Show preserved legacy records with review labels](0011-show-preserved-legacy-records-with-review-labels.md) (the visible labels were later dropped; storage superseded by 0012) |
+| Storing or changing the default pages' data | [0012: Read the default pages from tables with an audit log](0012-read-default-pages-from-audited-tables.md) |

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
+import { check, index, integer, primaryKey, real, sqliteTable, text, unique, uniqueIndex, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { Citation, Constituency, CorrectionChanges, CorrectionTargetType, FinancialSummarySources, Jurisdiction, Office, RosterSnapshot, SourceDocument, Tenure } from "../archive/types";
 
 export const people = sqliteTable("people", {
@@ -198,6 +198,7 @@ export const personAliases = sqliteTable("person_aliases", {
   manifestId: text("manifest_id").notNull().references(() => manifestApplications.id),
 }, (t) => [primaryKey({ columns: [t.kind, t.value] }), index("person_alias_owner").on(t.personId), check("person_alias_kind", sql`${t.kind} in ('slug','identifier')`)]);
 
+/** Unused copy of document_path, kept until the old data is dropped (#118). */
 export const legacyDocuments = sqliteTable("legacy_documents", {
   path: text("path").primaryKey(),
   sourceDocumentId: text("source_document_id").notNull().references(() => sourceDocuments.id),
@@ -243,3 +244,87 @@ export const rosterMembers = sqliteTable("roster_members", {
   position: integer("position").notNull(),
   citations: text("citations", { mode: "json" }).$type<Citation[]>().notNull(),
 }, (t) => [primaryKey({ columns: [t.snapshotId, t.tenureId] }), uniqueIndex("roster_member_position").on(t.snapshotId, t.position), check("roster_position", sql`${t.position} >= 0`), check("roster_evidence", sql`json_valid(${t.citations}) and json_type(${t.citations}) = 'array' and json_array_length(${t.citations}) > 0`)]);
+
+export const documentPath = sqliteTable("document_path", {
+  path: text("path").primaryKey(),
+  sourceDocumentId: text("source_document_id").notNull().references(() => sourceDocuments.id),
+  sha256: text("sha256").notNull(),
+  manifestId: text("manifest_id").notNull().references(() => manifestApplications.id),
+});
+
+// The default pages (/, /official/:slug) read the tables below. They are separate from the Reviewed Archive above.
+// Triggers in drizzle/0008 write every change to audit_log. See ops/data-changes.md.
+export const official = sqliteTable("official", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  status: text("status", { enum: ["active", "inactive"] }),
+}, (t) => [
+  check("official_name_present", sql`length(trim(${t.name})) > 0`),
+  check("official_status", sql`${t.status} in ('active','inactive')`),
+]);
+
+export const position = sqliteTable("position", {
+  id: integer("id").primaryKey(),
+  officialId: text("official_id").notNull().references(() => official.id),
+  title: text("title").notNull(),
+  agency: text("agency"),
+  termStart: text("term_start"),
+  termEnd: text("term_end"),
+  isLatest: integer("is_latest", { mode: "boolean" }).notNull(),
+  sourceUrl: text("source_url"),
+  sourceDescription: text("source_description"),
+}, (t) => [
+  uniqueIndex("position_one_latest").on(t.officialId).where(sql`is_latest = 1`),
+  index("position_official").on(t.officialId),
+  // The site adds "Former" to the latest title when the official is inactive.
+  check("position_title", sql`length(trim(${t.title})) > 0 and ${t.title} not like 'Former %'`),
+  check("position_is_latest", sql`${t.isLatest} in (0,1)`),
+]);
+
+export const saln = sqliteTable("saln", {
+  id: integer("id").primaryKey(),
+  officialId: text("official_id").notNull().references(() => official.id),
+  /** Order on the profile, from 1. Links follow an entry's place in that order, so never renumber; remove only the last entry. */
+  ordinal: integer("ordinal").notNull(),
+  year: integer("year").notNull(),
+  totalAssets: real("total_assets"),
+  totalLiabilities: real("total_liabilities"),
+  netWorth: real("net_worth"),
+  dateFiled: text("date_filed"),
+  status: text("status"),
+  sourceUrl: text("source_url"),
+  sourceDescription: text("source_description"),
+}, (t) => [
+  unique("saln_ordinal").on(t.officialId, t.ordinal),
+  check("saln_ordinal_positive", sql`typeof(${t.ordinal}) = 'integer' and ${t.ordinal} >= 1`),
+  check("saln_year", sql`typeof(${t.year}) = 'integer'`),
+  check("saln_amounts", sql`typeof(${t.totalAssets}) in ('real','null') and typeof(${t.totalLiabilities}) in ('real','null') and typeof(${t.netWorth}) in ('real','null')`),
+]);
+
+export const asset = sqliteTable("asset", {
+  salnId: integer("saln_id").notNull().references(() => saln.id),
+  ordinal: integer("ordinal").notNull(),
+  description: text("description"),
+  value: real("value"),
+  source: text("source"),
+}, (t) => [primaryKey({ columns: [t.salnId, t.ordinal] }), check("asset_value", sql`typeof(${t.value}) in ('real','null')`), check("asset_ordinal", sql`typeof(${t.ordinal}) = 'integer' and ${t.ordinal} >= 1`)]);
+
+export const liability = sqliteTable("liability", {
+  salnId: integer("saln_id").notNull().references(() => saln.id),
+  ordinal: integer("ordinal").notNull(),
+  creditor: text("creditor"),
+  nature: text("nature"),
+  balance: real("balance"),
+}, (t) => [primaryKey({ columns: [t.salnId, t.ordinal] }), check("liability_balance", sql`typeof(${t.balance}) in ('real','null')`), check("liability_ordinal", sql`typeof(${t.ordinal}) = 'integer' and ${t.ordinal} >= 1`)]);
+
+export const auditLog = sqliteTable("audit_log", {
+  id: integer("id").primaryKey(),
+  changedAt: text("changed_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`),
+  tableName: text("table_name").notNull(),
+  rowId: text("row_id").notNull(),
+  action: text("action", { enum: ["insert", "update", "delete"] }).notNull(),
+  oldValues: text("old_values"),
+  newValues: text("new_values"),
+  note: text("note"),
+}, (t) => [check("audit_log_action", sql`${t.action} in ('insert','update','delete')`)]);
