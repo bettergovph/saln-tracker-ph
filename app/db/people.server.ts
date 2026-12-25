@@ -152,7 +152,7 @@ export function createDbArchive(db: ArchiveDatabase): Archive {
     findSourceDocument(sha256) { return findPublicSourceDocument(db, sha256); },
     async findLegacyDocument(path) {
       return readArchiveTransaction(db, async tx => {
-        const [link] = await tx.select().from(schema.legacyDocuments).where(eq(schema.legacyDocuments.path, path));
+        const [link] = await tx.select().from(schema.documentPath).where(eq(schema.documentPath.path, path));
         return link ? readPublicSourceDocument(tx, link.sha256, link.sourceDocumentId) : null;
       });
     },

@@ -1,6 +1,6 @@
 import { routeArgs } from './route-args';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -71,6 +71,9 @@ async function withCopiedProfiles(profiles: LegacyProfile[], check: () => Promis
     }));
     await migrateArchive(db);
     await client.batch((await prepareLegacyCopy(directory)).statements, 'write');
+    // Then the change that fills the tables the site reads.
+    await client.executeMultiple(await readFile(new URL('../data/changes/0001-copy.sql', import.meta.url), 'utf8'));
+    assert.equal((await client.execute(await readFile(new URL('../data/changes/0001-check.sql', import.meta.url), 'utf8'))).rows[0].differences, 0);
     Object.assign(process.env, { ARCHIVE_ADAPTER: 'turso', TURSO_DATABASE_URL: url });
     delete process.env.TURSO_AUTH_TOKEN;
     await check();
@@ -84,7 +87,7 @@ async function withCopiedProfiles(profiles: LegacyProfile[], check: () => Promis
 async function checkPages(profiles: LegacyProfile[]) {
   const loaded = (await loadHome(routeArgs({ request: new Request('http://localhost/'), params: {}, context: {} }, '/'))).data;
   const homeData = { ...loaded, records: await loaded.records };
-  assert.deepEqual(homeData.records.legacy?.profiles, profiles, 'Home must preserve every public Firebase field and entry');
+  assert.deepEqual(homeData.records.legacy?.profiles, [...profiles].sort((a, b) => a.id < b.id ? -1 : 1), 'Home must preserve every public Firebase field and entry');
   const homeHtml = render('/', createElement(Home, { loaderData: homeData, params: {}, matches: [rootMatch, { id: 'routes/home', params: {}, pathname: '/', data: homeData, loaderData: homeData, handle: undefined }] }));
   const cards = elements(homeHtml, 'article');
   assert.equal(cards.length, profiles.length, 'Home must show every profile exactly once');

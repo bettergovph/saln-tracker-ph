@@ -29,14 +29,19 @@ export async function writeArchiveTransaction<T>(db: ArchiveDatabase, write: (tx
   }
 }
 
-/** Drizzle's libSQL driver ignores transaction config and otherwise requests native write mode. */
-export function readArchiveTransaction<T>(db: ArchiveDatabase, read: (tx: ArchiveReader) => Promise<T>): Promise<T> {
+/** Drizzle's libSQL driver ignores transaction config and requests write mode, which the read-only runtime token refuses. */
+export function readOnlyArchive(db: ArchiveDatabase) {
   const client = new Proxy(db.$client, {
     get(target, key) {
       if (key === "transaction") return () => target.transaction("read");
+      if (key === "batch") return (statements: Parameters<typeof target.batch>[0]) => target.batch(statements, "read");
       const value = Reflect.get(target, key, target);
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
-  return drizzle(client).transaction(read);
+  return drizzle(client);
+}
+
+export function readArchiveTransaction<T>(db: ArchiveDatabase, read: (tx: ArchiveReader) => Promise<T>): Promise<T> {
+  return readOnlyArchive(db).transaction(read);
 }

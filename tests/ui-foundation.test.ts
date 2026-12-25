@@ -167,7 +167,7 @@ test('every page opens with one masthead holding its only h1, with no eyebrow la
   const reject = (status: number) => () => { throw new Response('', { status }); };
   const page = (element: ReturnType<typeof h>) => render(h(StaticRouter, { location: '/' }, element));
   const pages = {
-    directory: page(h(LegacyDirectory, { data: { capturedAt: '', profiles: [profile] } })),
+    directory: page(h(LegacyDirectory, { data: { profiles: [profile] } })),
     profile: page(h(LegacyPersonProfile, { profile })),
     home: page(h(ArchiveHome, { data: { rosters: [], recentlyAdded: [] } })),
     about: page(h(About)),

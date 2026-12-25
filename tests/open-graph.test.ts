@@ -10,7 +10,7 @@ import { meta as design } from '../app/routes/design';
 import { meta as notFound } from '../app/routes/$';
 
 const location = { pathname: '/', search: '?utm_source=private', hash: '#private', key: 'test', state: null };
-const legacy = { capturedAt: '2026-10-18', profiles: [] };
+const legacy = { profiles: [] };
 const legacyRecords = { legacy, options: legacyDirectoryOptions(legacy.profiles) };
 const filters = legacyDirectoryFilters(new URLSearchParams());
 const origin = 'https://saln.bettergov.ph';

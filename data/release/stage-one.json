@@ -1,11 +1,6 @@
 {
   "version": 1,
   "scope": "stage-one-reviewed-metadata",
-  "legacyCapture": {
-    "dataSha256": "b1c4adc84c46fc6a4feaf2beac46f720a5b11037781a30e5efac043d0045f1df",
-    "documentCount": 49,
-    "salnCount": 129
-  },
   "productionTursoDatabaseUrl": "libsql://saln-tracker-ph-production-jhoenil.aws-ap-northeast-1.turso.io",
   "productionPreImportDatabaseDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "productionR2": {
@@ -245,6 +240,10 @@
       {
         "hash": "6f17ef12554c25ad1207cc7d338ac0285e22cd7818ac783b6179623f51e37989",
         "created_at": 1790885146230
+      },
+      {
+        "hash": "30bb6683189766933a085d5607884f1991d234c46ec06d55b3a0ab6bd45d88c1",
+        "created_at": 1798131663439
       }
     ]
   },
