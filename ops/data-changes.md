@@ -22,8 +22,10 @@ If `official` is empty, the site shows the Reviewed Archive instead. The local p
 
 Rules:
 
-- Guard each `UPDATE` so that a wrong assumption changes nothing, for example `AND total_assets IS NULL`. Then check the rows you expected did change.
+- Guard every column an `UPDATE` sets, so that a wrong assumption changes nothing, for example `AND total_assets IS NULL`. Then check the rows you expected did change.
+- Before you start, `SELECT count(*) FROM audit_log WHERE note IS NULL` must be 0. If it is not, an earlier change has no note: find out which one and add its note first. A note cannot be changed later.
 - Finish with `UPDATE audit_log SET note = '...' WHERE note IS NULL`, to record why.
+- After the change, run the [check for stray rows](#check-for-stray-rows).
 - A missing amount or date is NULL, never 0 or a guess. Keep partial dates (`2024`, `2024-05`) as they are.
 - Store the position title, such as `Senator`, never `Former Senator`. The site adds "Former" when the official's `status` is `inactive`.
 - Links such as `#legacy-entry-2` follow an entry's place in the profile, which `saln.ordinal` sets. Never renumber. A new entry takes the official's highest ordinal plus 1. Remove only an official's last entry: removing an earlier one moves the links after it.
@@ -39,7 +41,8 @@ The officials in these examples are made up.
 -- Source: https://example.org/example-person-2031.pdf
 -- Undo: set the three totals back to NULL for the same entry.
 UPDATE saln SET total_assets = 1500000.50, total_liabilities = 200000, net_worth = 1300000.50
-WHERE official_id = 'example-person' AND ordinal = 1 AND year = 2031 AND total_assets IS NULL;
+WHERE official_id = 'example-person' AND ordinal = 1 AND year = 2031
+  AND total_assets IS NULL AND total_liabilities IS NULL AND net_worth IS NULL;
 
 UPDATE audit_log SET note = 'Change NNNN: totals from the 2031 SALN' WHERE note IS NULL;
 ```
@@ -60,6 +63,17 @@ SELECT 'sample-person', 'Vice President', 'EXECUTIVE', '2031-06-30', 1, 'https:/
 WHERE NOT EXISTS (SELECT 1 FROM position WHERE official_id = 'sample-person' AND is_latest = 1);
 
 UPDATE audit_log SET note = 'Change NNNN: new position' WHERE note IS NULL;
+```
+
+### Check for stray rows
+
+SQLite refuses a row that points to a missing official or entry only when the connection has foreign keys turned on. This must return no rows:
+
+```sql
+SELECT 'position' AS table_name, official_id AS missing FROM position WHERE official_id NOT IN (SELECT id FROM official)
+UNION ALL SELECT 'saln', official_id FROM saln WHERE official_id NOT IN (SELECT id FROM official)
+UNION ALL SELECT 'asset', saln_id FROM asset WHERE saln_id NOT IN (SELECT id FROM saln)
+UNION ALL SELECT 'liability', saln_id FROM liability WHERE saln_id NOT IN (SELECT id FROM saln);
 ```
 
 ## Read the log and reverse a change
@@ -109,4 +123,4 @@ If step 7 finds a problem, revert the pull request. Never run `drizzle/0008_down
 
 Make no data change and import no manifest between the copy and the merge. To undo, revert the pull request; the saved copy and `legacy_documents` are untouched. After later data changes, reverting shows the old data again, without those changes. To remove the tables before the merge, run `drizzle/0008_down.sql` and delete the `__drizzle_migrations` row.
 
-Any other hosted database used for development or staging needs the same migration and copy. Without the migration, its default pages fail with "no such table: official". With the migration but no copy, they show the Reviewed Archive. A local database that holds a saved copy is filled the same way: `npm run archive:migrate`, then `sqlite3 .data/archive.db < data/changes/0001-copy.sql`.
+Any other hosted database used for development or staging needs the same migration and copy. If `archive:migrate` already applied `0008` there, skip steps 2 to 5: run only `data/changes/0001-copy.sql`, then `data/changes/0001-check.sql`. Without the migration, its default pages fail with "no such table: official". With the migration but no copy, they show the Reviewed Archive. A local database that holds a saved copy is filled the same way: `npm run archive:migrate`, then `sqlite3 .data/archive.db < data/changes/0001-copy.sql`.
