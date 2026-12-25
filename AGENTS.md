@@ -48,6 +48,9 @@ The reviewed view is always empty in that mode. To see reviewed data, run agains
 - Keep advocacy (`#OpenSALN`) in its own labeled areas, away from records.
 - Default pages use plain SALN wording, with no migration labels or data-mode switch.
 
+**Researching sources**
+- Fetch pages and PDFs in bulk with `npm run fetch:sources -- urls.txt`, started in the background so other work continues. It runs hosts side by side, limits each host to two requests, and reuses pages saved in `.data/fetch/`. Delete a saved file to fetch it again.
+
 **Changing data**
 - Change what the default pages show with a numbered, sourced SQL file in `data/changes/`, never by editing the saved Firebase copy. Follow `ops/data-changes.md`.
 - An applied manifest is immutable. Correct published metadata with a new `correction` manifest, and change identity links with an `identities` manifest. Source checksums, file bytes and storage keys cannot be corrected.

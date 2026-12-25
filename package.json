@@ -22,7 +22,8 @@
     "archive:verify-release": "node --import tsx scripts/verify-release.ts",
     "archive:verify-recovery": "node --import tsx scripts/verify-recovery.ts",
     "archive:verify-retirement": "node --import tsx scripts/verify-retirement.ts",
-    "watch:saln": "node --import tsx scripts/saln-watch.ts"
+    "watch:saln": "node --import tsx scripts/saln-watch.ts",
+    "fetch:sources": "node --import tsx scripts/fetch-sources.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1141.0",
