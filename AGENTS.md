@@ -33,7 +33,7 @@ The dev server runs in the Workers runtime, which reads settings from `.dev.vars
 The reviewed view is always empty in that mode. To see reviewed data, run against a local database instead, using the README's "Local reviewed Archive" steps. With the `.env.example` settings, the app reads the shared hosted database.
 
 - One test file: `node --import tsx --test tests/directory.test.ts`
-- Done means `npm test`, `npm run typecheck` and `npm run build` all pass. CI runs the same three.
+- Done means `npm run check` passes. It runs `npm test`, `npm run typecheck` and `npm run build` at the same time and prints output only for failures. CI runs the same three.
 - Database tests run real migrations on a temporary `file:` database. Follow that pattern instead of mocking the Archive.
 
 ## Rules the code won't tell you

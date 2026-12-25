@@ -10,6 +10,7 @@
     "typecheck": "react-router typegen && tsc",
     "deploy": "npm run build && wrangler deploy",
     "test": "node --import tsx --test tests/*.test.ts",
+    "check": "node --import tsx scripts/check.ts",
     "archive:migrate": "node --import tsx scripts/migrate.ts",
     "archive:import-person": "node --import tsx scripts/import-person.ts",
     "db:generate": "drizzle-kit generate",
