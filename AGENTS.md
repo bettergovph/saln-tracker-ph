@@ -1,6 +1,6 @@
 # SALN Tracker PH
 
-A public archive of the asset declarations (SALNs) of Philippine public officials, live at https://saln.bettergov.ph. Legacy Records include appointed officials; the Reviewed Archive admits only people with a Verified Tenure in an included elected office. It shows what officials declared and the source evidence. It stays neutral: it makes no claim about real wealth, compliance or wrongdoing.
+A public archive of the asset declarations (SALNs) of Philippine public officials, live at https://saln.bettergov.ph. The default pages include appointed officials; the Reviewed Archive admits only people with a Verified Tenure in an included elected office. It shows what officials declared and the source evidence. It stays neutral: it makes no claim about real wealth, compliance or wrongdoing.
 
 React Router 7 (SSR) on Cloudflare Workers, Drizzle over Turso/libSQL for metadata, and object storage (R2 or local disk) for documents.
 
@@ -8,16 +8,16 @@ React Router 7 (SSR) on Cloudflare Workers, Drizzle over Turso/libSQL for metada
 
 Most confusion here comes from mixing these up. Settle which one a task concerns before editing.
 
-| | Legacy Records | Reviewed Archive |
+| | Default pages | Reviewed Archive |
 | --- | --- | --- |
 | Shown at | `/`, `/official/:slug` (the default) | the same pages and `/people` with `?view=reviewed`, plus `/documents/*` and `/data/*` |
-| Source | tables such as `official` and `saln`, first filled as-is from the old Firebase data | reviewed manifests, such as those in `data/reviewed/` |
-| Code | `app/db/legacy.server.ts`, `app/components/LegacyRecords.tsx` | `app/db/people.server.ts` and the modules it uses, read through the `Archive` interface in `app/archive/types.ts`; manifest importers in `app/db/` are called by `scripts/` |
-| Rule | keep every value exactly unless a sourced data change replaces it | publish only what cited evidence supports |
+| Source | tables such as `official` and `saln`, first filled as-is from the old Firebase data and changed since through `ops/data-changes.md` | reviewed manifests, such as those in `data/reviewed/` |
+| Code | `app/db/officials.server.ts`, `app/components/Officials.tsx` | `app/db/people.server.ts` and the modules it uses, read through the `Archive` interface in `app/archive/types.ts`; manifest importers in `app/db/` are called by `scripts/` |
+| Rule | keep every value exactly unless a sourced, logged data change replaces it | publish only what cited evidence supports |
 
-Reviewed data can also appear without `?view=reviewed`: on a profile with no matching Legacy Record, on `/people` with any filter besides `q`, and on `/` when the `official` table is empty.
+Reviewed data can also appear without `?view=reviewed`: on a profile with no matching Official, on `/people` with any filter besides `q`, and on `/` when the `official` table is empty.
 
-A legacy value becomes a reviewed fact only through source review and a manifest.
+A value on the default pages becomes a reviewed fact only through source review and a manifest.
 
 ## Run and verify
 
@@ -60,7 +60,7 @@ The reviewed view is always empty in that mode. To see reviewed data, run agains
 
 - **Merging to `main`:** it deploys to production. `curl -sI https://saln.bettergov.ph/ping` shows the live commit in `x-archive-revision`.
 - **Writing to any hosted database or bucket**, including migrations and imports. Local `file:` databases are free to use.
-- **Deleting legacy data, Git-held PDFs or Firestore data.**
+- **Deleting the old `legacy_*` tables, default-page data, Git-held PDFs or Firestore data.**
 
 ## Where to look
 

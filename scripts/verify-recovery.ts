@@ -194,7 +194,7 @@ async function main() {
   assertProductionCheckout(revision);
   const plan = JSON.parse(await readFile(new URL('../data/release/stage-one.json', import.meta.url), 'utf8'));
   const preImportDigest = reviewedPreImportDigest(plan.productionPreImportDatabaseDigest);
-  // Recovery checks do not publish Source Documents or promote copied legacy data.
+  // Recovery checks do not publish Source Documents or promote copied Firebase data.
   assertRecoverySnapshot(record.snapshotVersion, plan.expected.snapshotVersion);
   const buckets = productionBuckets(record.targets, plan.productionR2, plan.stagingR2);
   const databaseConfig = productionDatabase(record.targets.tursoDatabaseUrl, plan.productionTursoDatabaseUrl, plan.stagingTursoHost);

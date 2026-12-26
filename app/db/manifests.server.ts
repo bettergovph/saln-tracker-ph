@@ -10,7 +10,7 @@ import { manifestApplications } from "./schema";
 import { choice, object, text, validateReviewedPerson, type ReviewedPerson } from "./validation";
 import { validateReviewedCorrection, type ReviewedCorrection } from "./correction-validation";
 import { writeReviewedCorrection } from "./corrections.server";
-import { legacyPersonRecord, validateReviewedIdentities, type ReviewedIdentities } from "./identity-validation";
+import { aliasPersonRecord, validateReviewedIdentities, type ReviewedIdentities } from "./identity-validation";
 import { writeReviewedIdentities } from "./identities.server";
 import { validateReviewedRoster, writeReviewedRoster, type ReviewedRoster } from "./rosters.server";
 import { validateReviewedReport, validateReviewedSummary, type ReviewedReport, type ReviewedSummary } from "./transcription-validation";
@@ -73,7 +73,7 @@ export async function applyReviewedManifest(db: ArchiveDatabase, input: unknown,
     else if (manifest.kind === "summary") await writeReviewedSummary(tx, manifest.id, manifest.payload, Boolean(existing));
     else if (manifest.kind === "report") await writeReviewedReport(tx, manifest.payload, Boolean(existing));
     else {
-      for (const entry of manifest.payload.legacyPeople) await writeReviewedPerson(tx, legacyPersonRecord(manifest.payload.review, entry), Boolean(existing));
+      for (const entry of manifest.payload.legacyPeople) await writeReviewedPerson(tx, aliasPersonRecord(manifest.payload.review, entry), Boolean(existing));
       await writeReviewedIdentities(tx, manifest.id, manifest.payload, Boolean(existing));
     }
     return { manifestId: manifest.id, digest, status: existing ? "unchanged" as const : "applied" as const };

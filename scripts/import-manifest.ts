@@ -8,17 +8,17 @@ import { applyReviewedManifest, validateReviewedManifest } from "../app/db/manif
 import { createDocumentStorage } from "../app/storage/objects.server";
 
 /** The compatibility commands and the versioned CLI share the same application ledger. */
-export async function runManifestImport(legacyKind?: "person" | "filing") {
+export async function runManifestImport(bareKind?: "person" | "filing") {
   const args = process.argv.slice(2);
   const manifestPath = args.shift();
   if (!manifestPath || manifestPath.startsWith("--")) throw new Error("Usage: archive:import -- manifest.json [source-file] [--environment local|staging]");
   const documentPath = args[0] && !args[0].startsWith("--") ? args.shift() : undefined;
   const config = writeDatabaseConfig(args);
   let input: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
-  if (legacyKind === "person") {
+  if (bareKind === "person") {
     const payload = validateReviewedPerson(input);
     input = { id: `person:${payload.person.id}`, version: 1, kind: "person", payload };
-  } else if (legacyKind === "filing") {
+  } else if (bareKind === "filing") {
     const payload = validateReviewedFiling(input);
     input = { id: `filing:${payload.document.id}`, version: 1, kind: "filing", payload };
   }

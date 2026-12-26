@@ -11,7 +11,7 @@ import { StaticRouter, StaticRouterProvider, createStaticHandler, createStaticRo
 import { Header } from '../app/components/layout/Header';
 import About from '../app/routes/about';
 import { Footer } from '../app/components/layout/Footer';
-import { LegacyDirectory, LegacyPersonProfile } from '../app/components/LegacyRecords';
+import { OfficialsDirectory, OfficialProfile } from '../app/components/Officials';
 import { ArchiveHome } from '../app/components/ArchiveHome';
 import { ArchiveTable, EvidenceRow, EmptyState, TextField } from '../app/components/ui/Archive';
 import { Button } from '../app/components/ui/Button';
@@ -159,7 +159,7 @@ async function routed(route: { Component?: () => ReturnType<typeof h>; ErrorBoun
 test('every page opens with one masthead holding its only h1, with no eyebrow label', async () => {
   const profile = { id: 'a', slug: 'a', name: 'A Person', position: 'Senator', agency: 'LEGISLATIVE', status: 'active', term_start: null, term_end: null, saln_records: [{ year: 2024, total_assets: 2, total_liabilities: null, net_worth: 1, date_filed: null, status: null, source_url: null, source_description: null, assets: [], liabilities: [] }] };
   const record = {
-    person: { id: 'p', slug: 'p', canonicalName: 'Sample Person', nameVariants: [], legacySlugs: [], eligibility: 'eligible' as const },
+    person: { id: 'p', slug: 'p', canonicalName: 'Sample Person', nameVariants: [], aliasSlugs: [], eligibility: 'eligible' as const },
     offices: [], tenures: [], constituencies: [], jurisdictions: [], electoralTerms: [], filings: [], sourceDocuments: [], financialSummaries: [],
   };
   const directory = { rows: [], total: 0, page: 1, pageSize: 20, offices: [], jurisdictions: [] };
@@ -167,8 +167,8 @@ test('every page opens with one masthead holding its only h1, with no eyebrow la
   const reject = (status: number) => () => { throw new Response('', { status }); };
   const page = (element: ReturnType<typeof h>) => render(h(StaticRouter, { location: '/' }, element));
   const pages = {
-    directory: page(h(LegacyDirectory, { data: { profiles: [profile] } })),
-    profile: page(h(LegacyPersonProfile, { profile })),
+    directory: page(h(OfficialsDirectory, { data: { profiles: [profile] } })),
+    profile: page(h(OfficialProfile, { profile })),
     home: page(h(ArchiveHome, { data: { rosters: [], recentlyAdded: [] } })),
     about: page(h(About)),
     resources: page(h(Resources)),
@@ -199,8 +199,8 @@ test('every page opens with one masthead holding its only h1, with no eyebrow la
   }
   assert.match(pages.home, /page-masthead-hero/);
   assert.match(pages.profile, /page-masthead(?!-)[\s\S]*All profiles[\s\S]*<dt>SALN entries<\/dt><dd>1<\/dd>[\s\S]*<dt>Term start<\/dt><dd>Not recorded<\/dd>/);
-  assert.match(page(h(LegacyPersonProfile, { profile: { ...profile, term_start: '2022-06-30', term_end: '2028-06-30' } })), /<dt>Term start<\/dt><dd>2022-06-30<\/dd>[\s\S]*<dt>Term end<\/dt><dd>2028-06-30<\/dd>/, 'term start and end sit under their own labels');
-  assert.match(page(h(LegacyPersonProfile, { profile: { ...profile, saln_records: [] } })), /<p class="pt-8 md:pt-10">No SALN entries recorded\.<\/p>/, 'a profile without entries says so');
+  assert.match(page(h(OfficialProfile, { profile: { ...profile, term_start: '2022-06-30', term_end: '2028-06-30' } })), /<dt>Term start<\/dt><dd>2022-06-30<\/dd>[\s\S]*<dt>Term end<\/dt><dd>2028-06-30<\/dd>/, 'term start and end sit under their own labels');
+  assert.match(page(h(OfficialProfile, { profile: { ...profile, saln_records: [] } })), /<p class="pt-8 md:pt-10">No SALN entries recorded\.<\/p>/, 'a profile without entries says so');
   assert.doesNotMatch(pages.profile, /Office details/, 'term and status details are shown directly');
 });
 

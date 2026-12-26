@@ -54,7 +54,7 @@ test('release rehearsal verifies acquired Filing bytes on import and unchanged r
 
 test('HTTP acceptance requires aliases to stay on the named deployment', async () => {
   const rehearsal = await rehearseStageOne();
-  const bytes = Buffer.from('%PDF-1.7\nSynthetic legacy redirect check\n%%EOF\n'), sha256 = createHash('sha256').update(bytes).digest('hex');
+  const bytes = Buffer.from('%PDF-1.7\nSynthetic original PDF redirect check\n%%EOF\n'), sha256 = createHash('sha256').update(bytes).digest('hex');
   const filing = JSON.parse(await readFile(new URL('../data/examples/hontiveros-2024-local-verification/0002-hontiveros-2024-page-1.json', import.meta.url), 'utf8')).payload;
   const document = { ...filing.document, fileName: 'synthetic.pdf', mediaType: 'application/pdf', sha256, byteSize: bytes.length };
   const legacyDocuments = ['/saln/first.pdf', '/saln/second.pdf'].map(path => ({ path, sourceDocumentId: document.id, sha256 }));
@@ -64,9 +64,9 @@ test('HTTP acceptance requires aliases to stay on the named deployment', async (
   let sameOriginRedirect: [string, string] | null = null;
   let badPing = false;
   let badPage = '';
-  let legacyHome = false;
+  let defaultHome = false;
   let directDataAlias = '';
-  let legacyResponse: { status: number; location?: string } | null = null;
+  let redirectResponse: { status: number; location?: string } | null = null;
   const pageHeadings = new Map([['/?view=reviewed', salnExplorerHeading], ['/people?view=reviewed', 'Find and browse People'], ['/about', 'About SALN Tracker PH'], ['/resources', 'Resources'], ['/source-tip', 'Suggest a source'], ...artifacts.snapshot.data.people.map(person => [`/official/${encodeURIComponent(person.slug)}?view=reviewed`, person.canonicalName] as const)]);
   const other = createServer((_request, response) => response.end('Another deployment'));
   other.listen(0, '127.0.0.1'); await once(other, 'listening');
@@ -81,7 +81,7 @@ test('HTTP acceptance requires aliases to stay on the named deployment', async (
     else if (path.endsWith('/source-checksums.json')) response.end(artifacts.checksumManifestJson);
     else if (path === '/unknown-release-check-path') { response.statusCode = 404; response.end(); }
     else if (legacyDocuments.some(document => document.path === path)) {
-      const result = path === legacyDocuments[1].path && legacyResponse ? legacyResponse : { status: 301, location: `/documents/${sha256}` };
+      const result = path === legacyDocuments[1].path && redirectResponse ? redirectResponse : { status: 301, location: `/documents/${sha256}` };
       response.statusCode = result.status;
       if (result.location) response.setHeader('Location', result.location);
       response.end();
@@ -94,7 +94,7 @@ test('HTTP acceptance requires aliases to stay on the named deployment', async (
         response.statusCode = 301;
         response.setHeader('Location', `${crossOrigin ? 'https://other.example' : ''}/official/${person.slug}?view=reviewed`);
       }
-      const marker = path === '/?view=reviewed' && !legacyHome ? ' data-saln-view="documents"' : '';
+      const marker = path === '/?view=reviewed' && !defaultHome ? ' data-saln-view="documents"' : '';
       response.end(`<html><div${marker}><h1>${renderToStaticMarkup(path === badPage ? 'Generic fallback' : pageHeadings.get(path) ?? 'Alias')}</h1></div></html>`);
     }
   });
@@ -103,22 +103,22 @@ test('HTTP acceptance requires aliases to stay on the named deployment', async (
   try {
     const origin = `http://127.0.0.1:${address.port}`;
     const checked = await verifyReleaseHttp(origin, 'synthetic', artifacts);
-    assert.ok(checked.checkedAliases > 0); assert.equal(checked.checkedLegacyDocuments, 2); assert.equal(checked.checkedChecksums, 1);
-    legacyHome = true;
+    assert.ok(checked.checkedAliases > 0); assert.equal(checked.checkedOriginalPdfs, 2); assert.equal(checked.checkedChecksums, 1);
+    defaultHome = true;
     await assert.rejects(verifyReleaseHttp(origin, 'synthetic', artifacts), /Expected document-based SALN view/);
-    legacyHome = false;
+    defaultHome = false;
     for (const path of ['/data/archive.json', '/data/source-checksums.json']) {
       directDataAlias = path;
       await assert.rejects(verifyReleaseHttp(origin, 'synthetic', artifacts), /Data alias must redirect/);
     }
     directDataAlias = '';
     for (const result of [{ status: 404 }, { status: 200 }, { status: 302, location: `/documents/${sha256}` }, ...[legacyDocuments[1].path, `documents/${sha256}`, `/documents/${'0'.repeat(64)}`, `/documents/${sha256}?different=1`, `/documents/${sha256}#fragment`, `https://other.example/documents/${sha256}`].map(location => ({ status: 301, location }))]) {
-      legacyResponse = result;
+      redirectResponse = result;
       await assert.rejects(verifyReleaseHttp(origin, 'synthetic', artifacts));
     }
-    legacyResponse = { status: 301, location: `../documents/${sha256}` };
-    assert.equal((await verifyReleaseHttp(origin, 'synthetic', artifacts)).checkedLegacyDocuments, 2);
-    legacyResponse = null;
+    redirectResponse = { status: 301, location: `../documents/${sha256}` };
+    assert.equal((await verifyReleaseHttp(origin, 'synthetic', artifacts)).checkedOriginalPdfs, 2);
+    redirectResponse = null;
     crossOrigin = true;
     await assert.rejects(verifyReleaseHttp(origin, 'synthetic', artifacts), /escaped the named deployment/);
     crossOrigin = false;

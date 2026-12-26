@@ -9,6 +9,6 @@ export function createLocalArchive(): Archive {
     async listPeople() { return []; },
     async findPersonBySlug() { return null; },
     async findSourceDocument() { return null; },
-    async findLegacyDocument() { return null; },
+    async findDocumentByPath() { return null; },
   };
 }

@@ -28,7 +28,7 @@ Rules:
 - After the change, run the [check for stray rows](#check-for-stray-rows).
 - A missing amount or date is NULL, never 0 or a guess. Keep partial dates (`2024`, `2024-05`) as they are.
 - Store the position title, such as `Senator`, never `Former Senator`. The site adds "Former" when the official's `status` is `inactive`.
-- Links such as `#legacy-entry-2` follow an entry's place in the profile, which `saln.ordinal` sets. Never renumber. A new entry takes the official's highest ordinal plus 1. Remove only an official's last entry: removing an earlier one moves the links after it.
+- Links such as `#entry-2` follow an entry's place in the profile, which `saln.ordinal` sets. Old `#legacy-entry-2` links still work. Never renumber. A new entry takes the official's highest ordinal plus 1. Remove only an official's last entry: removing an earlier one moves the links after it.
 - Never use `OR REPLACE` or `ON CONFLICT`. `OR REPLACE` deletes rows without logging them, so the database refuses to replace a row. Use `UPDATE` or a plain `INSERT`.
 - `official.id` is the profile's web address. Never change it.
 
@@ -88,39 +88,10 @@ The log cannot be deleted or rewritten; only an empty note can be filled in. It 
 
 ## First copy (change 0001)
 
-Migration `0008` creates the tables. [0001-copy.sql](../data/changes/0001-copy.sql) fills them from the newest saved Firebase copy, and [0001-check.sql](../data/changes/0001-check.sql) compares the two. Run these in order, **before** merging the code that reads the tables:
+This one-time step is finished. Production ran it on 25 December 2026, before [PR #125](https://github.com/bettergovph/saln-tracker-ph/pull/125) was merged. Migration `0008` created the tables, [0001-copy.sql](../data/changes/0001-copy.sql) filled them from the newest saved [Firebase copy](firebase-migration.md), and [0001-check.sql](../data/changes/0001-check.sql) compared the two, with 0 differences. The saved copy and `legacy_documents` were left untouched. Never run `drizzle/0008_down.sql` while the live code reads these tables, because the default pages would fail.
 
-1. Back up the database.
-2. Check that the last row of `SELECT * FROM __drizzle_migrations ORDER BY created_at` has `created_at` 1790885146230 (migration `0007`).
-3. Check that the console accepts a trigger. This must return `ok`:
+A new development or staging database gets these tables' data from a copy of the production tables, because the old Firebase collection is outdated (it has 49 profiles; the site has 61). The triggers log inserted rows with an empty note, so fill in the note afterwards.
 
-   ```sql
-   CREATE TABLE console_test (v TEXT);
-   CREATE TABLE console_test_log (v TEXT);
-   CREATE TRIGGER console_test_copy AFTER INSERT ON console_test BEGIN INSERT INTO console_test_log VALUES (new.v); END;
-   INSERT INTO console_test VALUES ('ok');
-   SELECT v FROM console_test_log;
-   DROP TABLE console_test;
-   DROP TABLE console_test_log;
-   ```
+A database that still holds the old saved copy (`legacy_firestore_captures`) but has empty tables can fill them from it, with that older data. Run `npm run archive:migrate`, then `data/changes/0001-copy.sql`, then `data/changes/0001-check.sql`; `differences` must be 0. For a local database: `sqlite3 .data/archive.db < data/changes/0001-copy.sql`.
 
-4. Run `drizzle/0008_officials.sql`, then `data/changes/0001-copy.sql`.
-5. Record the migration, so that `archive:migrate` does not run it again:
-
-   ```sql
-   INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('30bb6683189766933a085d5607884f1991d234c46ec06d55b3a0ab6bd45d88c1', 1798131663439);
-   ```
-
-   The hash is the SHA-256 of `drizzle/0008_officials.sql`. `created_at` is its `when` value in `drizzle/meta/_journal.json`.
-6. Run `data/changes/0001-check.sql`. `differences` must be 0.
-7. Merge, then compare every live profile page with its earlier version.
-
-If step 2 or 3 fails, stop: do not run step 4. Drop any `console_test` tables left behind.
-
-If step 4, 5 or 6 fails, or `differences` is not 0, do not merge. Run `drizzle/0008_down.sql`, delete the `__drizzle_migrations` row if it was added, and start again from step 4.
-
-If step 7 finds a problem, revert the pull request. Never run `drizzle/0008_down.sql` while the merged code is live, because the default pages would fail.
-
-Make no data change and import no manifest between the copy and the merge. To undo, revert the pull request; the saved copy and `legacy_documents` are untouched. After later data changes, reverting shows the old data again, without those changes. To remove the tables before the merge, run `drizzle/0008_down.sql` and delete the `__drizzle_migrations` row.
-
-Any other hosted database used for development or staging needs the same migration and copy. If `archive:migrate` already applied `0008` there, skip steps 2 to 5: run only `data/changes/0001-copy.sql`, then `data/changes/0001-check.sql`. Without the migration, its default pages fail with "no such table: official". With the migration but no copy, they show the Reviewed Archive. A local database that holds a saved copy is filled the same way: `npm run archive:migrate`, then `sqlite3 .data/archive.db < data/changes/0001-copy.sql`.
+Without migration `0008`, the default pages fail with "no such table: official". With the migration but empty tables, they show the Reviewed Archive.

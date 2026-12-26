@@ -7,7 +7,7 @@ import { meta } from '../app/routes/official.$slug';
 import { PersonProfile } from '../app/components/PersonProfile';
 
 const record: PersonRecord = {
-  person: { id: 'person-1', slug: 'sample-person', canonicalName: 'Sample Person', nameVariants: ['Person, Sample'], legacySlugs: [], eligibility: 'eligible' },
+  person: { id: 'person-1', slug: 'sample-person', canonicalName: 'Sample Person', nameVariants: ['Person, Sample'], aliasSlugs: [], eligibility: 'eligible' },
   offices: [{ id: 'senator', name: 'Senator', kind: 'elected', included: true, jurisdictionId: 'ph' }],
   tenures: [{ id: 'tenure-1', personId: 'person-1', officeId: 'senator', electoralTermId: null, constituencyId: 'national', startDate: { value: '2022', precision: 'year' }, endDate: null, assumptionMethod: 'election', verificationStatus: 'verified', disputedFacts: [], citations: [{ id: 'source-1', title: 'Sample Person joins Senate', publisher: 'Public News', url: 'https://example.org/tenure', type: 'public_article', supports: ['person', 'office', 'startDate', 'assumptionMethod'], publishedDate: { value: '2022-07', precision: 'month' } }] }],
   constituencies: [{ id: 'national', name: 'National electorate', kind: 'nation', jurisdictionId: 'ph' }],
@@ -62,7 +62,7 @@ test('disputed eligibility remains explicit and retains each conflicting citatio
   assert.doesNotMatch(html, /No SALN documents available|project has not acquired/);
 });
 
-test('unverified legacy profile does not display excluded Offices as evidence of eligibility', () => {
+test('unverified profile does not display excluded Offices as evidence of eligibility', () => {
   const unverified = structuredClone(record);
   unverified.person.eligibility = 'unverified';
   unverified.offices[0].included = false;

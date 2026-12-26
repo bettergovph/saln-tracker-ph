@@ -13,7 +13,7 @@ import { applyReviewedManifest } from "../app/db/manifests.server";
 import { createDbArchive } from "../app/db/people.server";
 import { migrateArchive } from "../scripts/migrate";
 
-test("reviewed Senate cohorts and stage-one roster reconcile stable People and concurrent leadership without legacy totals", async () => {
+test("reviewed Senate cohorts and stage-one roster reconcile stable People and concurrent leadership without SALN Entry totals", async () => {
   const directory = await mkdtemp(join(tmpdir(), "saln-senate-")), { client, db } = connectArchive({ url: `file:${join(directory, "archive.db")}` });
   const data = new URL("../data/reviewed/", import.meta.url);
   async function apply(path: string) {

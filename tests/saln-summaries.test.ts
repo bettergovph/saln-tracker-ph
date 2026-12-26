@@ -6,9 +6,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router';
 import summaries from '../app/archive/saln-summaries.json';
-import { LegacyPersonProfile } from '../app/components/LegacyRecords';
+import { OfficialProfile } from '../app/components/Officials';
 import Resources from '../app/routes/resources';
-import baseline from './fixtures/legacy-public-2026-10-18.json';
+import baseline from './fixtures/officials-2026-10-18.json';
 
 test('Each hosted summary has a unique source and matches its recorded digest', async () => {
   const html = renderToStaticMarkup(createElement(StaticRouter, { location: '/resources' }, createElement(Resources)));
@@ -36,7 +36,7 @@ test('a summary requires the exact citation and year and keeps the original link
   const render = (source: string, year: number) => {
     record.source_url = source;
     record.year = year;
-    return renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(LegacyPersonProfile, { profile })));
+    return renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(OfficialProfile, { profile })));
   };
   assert.doesNotMatch(render('/saln/summaries/senate/2018.pdf', 2017), /Preview PDF/);
   for (const edition of summaries.filter(item => item.year === 2017)) {
@@ -59,9 +59,9 @@ const label = '2018–2019 (mixed reporting dates)';
 function renderRecords(...entries: [source: string, year: number][]) {
   const profile = structuredClone(baseline.profiles[0]);
   profile.saln_records = entries.map(([source, year], index) => ({ ...structuredClone(baseline.profiles[0].saln_records[0]), source_url: source, year, date_filed: `entry ${index}` })) as typeof profile.saln_records;
-  return renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(LegacyPersonProfile, { profile })));
+  return renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(OfficialProfile, { profile })));
 }
-const entries = (html: string) => html.split('<section id="legacy-entry-').slice(1);
+const entries = (html: string) => html.split('<section id="entry-').slice(1);
 
 test('the mixed-date Senate table is listed for exactly its two reporting years', () => {
   assert.deepEqual(summaries.filter(item => item.year === null).map(item => item.years), [[2018, 2019]]);

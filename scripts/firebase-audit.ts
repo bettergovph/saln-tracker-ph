@@ -8,9 +8,9 @@ import { resolveIdentity } from "../app/db/identities.server";
 import { validateReviewedManifest } from "../app/db/manifests.server";
 import type { ReviewedIdentities } from "../app/db/identity-validation";
 import { validateReviewedPerson } from "../app/db/validation";
-import { readCapture, sha256 } from "./legacy-capture";
+import { readCapture, sha256 } from "./firebase-capture";
 
-export interface LegacyAuditDocument { path: string; data: unknown }
+export interface FirebaseAuditDocument { path: string; data: unknown }
 const field = (value: unknown, key: string): unknown => value && typeof value === "object" ? Reflect.get(value, key) : undefined;
 const string = (value: unknown): string | null => typeof value === "string" ? value : null;
 
@@ -34,7 +34,7 @@ function decode(value: unknown, native: boolean): unknown {
 
 export async function captureDocuments(directory: string) {
   const { capture, files } = await readCapture(directory);
-  const docs: LegacyAuditDocument[] = [];
+  const docs: FirebaseAuditDocument[] = [];
   if (capture.scope === "public_reader") {
     const first = field(files.get("officials-read-1.typed.json"), "documents"), second = field(files.get("officials-read-2.typed.json"), "documents");
     if (!Array.isArray(first) || !Array.isArray(second) || first.length !== capture.documentCount || sha256(canonicalJson(first)) !== capture.dataSha256 || canonicalJson(first) !== canonicalJson(second)) throw new Error("Capture document count or data digest differs");
@@ -81,11 +81,11 @@ export async function inventoryPdfs(publicDirectory: string) {
 }
 
 /** Only whitelisted audit fields leave the private raw input. No Archive write API is used. */
-export async function buildLegacyAudit(documents: LegacyAuditDocument[], publicDirectory: string, identities: ReviewedIdentities, reviewedSnapshot?: unknown, canonicalProfiles: { id: string; slug: string }[] = []) {
+export async function buildFirebaseAudit(documents: FirebaseAuditDocument[], publicDirectory: string, identities: ReviewedIdentities, reviewedSnapshot?: unknown, canonicalProfiles: { id: string; slug: string }[] = []) {
   const pdfs = await inventoryPdfs(publicDirectory);
   const people = new Map<string, string>();
   for (const row of identities.legacyPeople) for (const key of row.slugs) {
-    if (people.has(key) && people.get(key) !== row.person.id) throw new Error("Reviewed legacy identity keys collide");
+    if (people.has(key) && people.get(key) !== row.person.id) throw new Error("Reviewed legacyPeople keys collide");
     people.set(key, row.person.id);
   }
   const canonicalPeople = new Map([...people].map(([key, id]) => [key, resolveIdentity(id, identities.matches)]));
@@ -98,6 +98,7 @@ export async function buildLegacyAudit(documents: LegacyAuditDocument[], publicD
   const sourceDocuments = arrayField(data, "sourceDocuments");
   const records = documents.filter(row => /^officials\/[^/]+$/.test(row.path));
   const documentReviewQueue = records.flatMap(row => {
+    // Reasons are part of the report's hashed version: keep their wording so the published audit can be reproduced.
     const reasons = [];
     if (!canonicalPeople.has(row.path.slice("officials/".length))) reasons.push("No explicit reviewed legacy identity mapping.");
     if (!Array.isArray(field(row.data, "saln_records"))) reasons.push("Legacy SALN entries are absent or are not an array.");
@@ -112,7 +113,7 @@ export async function buildLegacyAudit(documents: LegacyAuditDocument[], publicD
       try {
         const url = new URL(sourceUrl, "https://saln.bettergov.ph");
         if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password) {
-          // The old Netlify host stays listed on purpose: legacy records may still link to it, and the audit must classify those links.
+          // The old Netlify host stays listed on purpose: saved records may still link to it, and the audit must classify those links.
           if (!url.port && ["saln.bettergov.ph", "saln-tracker-ph.netlify.app"].includes(url.hostname) && url.pathname.startsWith("/saln/")) {
             candidateKind = "repository_pdf";
             candidatePdf = pdfs.find(row => row.publicPath === decodeURIComponent(url.pathname));
@@ -151,18 +152,18 @@ export async function buildLegacyAudit(documents: LegacyAuditDocument[], publicD
 
 async function main() {
   const [directory, output, snapshotPath] = process.argv.slice(2);
-  if (!directory || !output || process.argv.length > 5) throw new Error("Usage: archive:audit-legacy -- capture-directory public-report-directory [reviewed-snapshot.json]");
+  if (!directory || !output || process.argv.length > 5) throw new Error("Usage: archive:audit-firebase -- capture-directory public-report-directory [reviewed-snapshot.json]");
   const source = await captureDocuments(directory);
   const manifest = validateReviewedManifest(JSON.parse(await readFile("data/reviewed/0003-legacy-identities.json", "utf8")));
   if (manifest.kind !== "identities") throw new Error("Expected reviewed identities");
   const reviewedSnapshot = snapshotPath ? JSON.parse(await readFile(snapshotPath, "utf8")) : undefined;
   const canonicalProfiles = [];
   for (const file of ["0001-ferdinand-marcos-jr.json", "0002-risa-hontiveros.json"]) canonicalProfiles.push(validateReviewedPerson(JSON.parse(await readFile(join("data/reviewed", file), "utf8"))).person);
-  const content = { schemaVersion: 1, acquisition: source.acquisition, ...await buildLegacyAudit(source.documents, "public", manifest.payload, reviewedSnapshot, canonicalProfiles) };
+  const content = { schemaVersion: 1, acquisition: source.acquisition, ...await buildFirebaseAudit(source.documents, "public", manifest.payload, reviewedSnapshot, canonicalProfiles) };
   const report = { ...content, version: sha256(canonicalJson(content)) };
   await mkdir(output, { recursive: true });
   await writeFile(join(output, "audit.json"), JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
   console.log(JSON.stringify({ output, scope: source.acquisition.scope, version: report.version, counts: report.counts }));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(() => { console.error("Legacy audit failed; no reviewed metadata or production data was changed."); process.exitCode = 1; });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(() => { console.error("Firebase audit failed; no reviewed metadata or production data was changed."); process.exitCode = 1; });

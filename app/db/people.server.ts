@@ -99,7 +99,7 @@ export function createDbArchive(db: ArchiveDatabase): Archive {
     const jurisdictionIds = [...offices, ...constituencies].flatMap(row => row.jurisdictionId ? [row.jurisdictionId] : []);
     const record: PersonRecord = {
       person: { id: person.id, slug: person.slug, canonicalName: person.canonicalName, nameVariants: names.filter(name => name.personId === person.id).map(name => name.value),
-        legacySlugs: [...new Set([...formerPeople.map(row => row.slug), ...aliases.filter(row => row.kind === "slug").map(row => row.value)])].filter(slug => slug !== person.slug).sort(), eligibility: "unverified" },
+        aliasSlugs: [...new Set([...formerPeople.map(row => row.slug), ...aliases.filter(row => row.kind === "slug").map(row => row.value)])].filter(slug => slug !== person.slug).sort(), eligibility: "unverified" },
       offices, constituencies,
       jurisdictions: jurisdictionIds.length ? await db.select().from(schema.jurisdictions).where(inArray(schema.jurisdictions.id, jurisdictionIds)) : [],
       electoralTerms: terms.map(term => ({ ...term, startDate: parsePartialDate(term.startDate), endDate: parsePartialDate(term.endDate) })),
@@ -150,7 +150,7 @@ export function createDbArchive(db: ArchiveDatabase): Archive {
     browsePeople(filters) { return readArchiveTransaction(db, tx => readDirectory(tx, filters)); },
     readHome() { return readArchiveTransaction(db, readArchiveHome); },
     findSourceDocument(sha256) { return findPublicSourceDocument(db, sha256); },
-    async findLegacyDocument(path) {
+    async findDocumentByPath(path) {
       return readArchiveTransaction(db, async tx => {
         const [link] = await tx.select().from(schema.documentPath).where(eq(schema.documentPath.path, path));
         return link ? readPublicSourceDocument(tx, link.sha256, link.sourceDocumentId) : null;

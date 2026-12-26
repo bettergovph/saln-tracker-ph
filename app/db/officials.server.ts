@@ -2,21 +2,21 @@ import { asc, eq, and } from 'drizzle-orm';
 import { connectArchive, readOnlyArchive } from './client.server';
 import { asset, liability, official, position, saln } from './schema';
 
-export type LegacyRecord = {
+export type SalnEntry = {
   year: number; total_assets: number | null; total_liabilities: number | null; net_worth: number | null;
   date_filed: string | null; status: string | null; source_url: string | null; source_description: string | null;
   assets: { description: string | null; value: number | null; source: string | null }[];
   liabilities: { creditor: string | null; nature: string | null; balance: number | null }[];
 };
-export type LegacyProfile = {
+export type Official = {
   id: string; slug: string; name: string; position: string | null; agency: string | null;
-  status: string | null; term_start: string | null; term_end: string | null; saln_records: LegacyRecord[];
+  status: string | null; term_start: string | null; term_end: string | null; saln_records: SalnEntry[];
 };
-export type LegacyData = { profiles: LegacyProfile[] };
+export type OfficialsData = { profiles: Official[] };
 
-export async function readLegacyRecords(): Promise<LegacyData | null> {
+export async function readOfficials(): Promise<OfficialsData | null> {
   if (process.env.ARCHIVE_ENVIRONMENT === 'preview' && process.env.ARCHIVE_ADAPTER === 'local') {
-    const { default: saved } = await import('../../data/preview/legacy-public-2026-10-18.json');
+    const { default: saved } = await import('../../data/preview/officials-2026-10-18.json');
     const { previewProfiles } = await import('../archive/preview-filings.server');
     return { profiles: previewProfiles(saved.profiles) };
   }

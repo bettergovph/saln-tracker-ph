@@ -5,11 +5,10 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { migrate } from 'drizzle-orm/libsql/migrator';
 import { connectArchive } from '../app/db/client.server';
-import { readLegacyRecords } from '../app/db/legacy.server';
-import { legacyCopySchema } from '../scripts/legacy-copy';
-import { typedFirestoreValue } from '../scripts/legacy-capture';
+import { readOfficials } from '../app/db/officials.server';
+import { typedFirestoreValue } from '../scripts/firebase-capture';
 import { migrateArchive, rollbackArchive } from '../scripts/migrate';
-import { storeOfficials } from './stored-officials';
+import { storeCapture, storeOfficials } from './stored-officials';
 
 const change = (name: string) => readFile(new URL(`../data/changes/${name}`, import.meta.url), 'utf8');
 
@@ -37,8 +36,7 @@ test('the copy keeps earlier changes in the audit log and its check finds any di
     [document('sample', senator)],
     [document('sample', { ...senator, position: 'Former Senator', status: 'inactive', term_end: '2025-06-30' }), document('added', { ...senator, slug: 'added', saln_records: [] })],
   ];
-  await client.executeMultiple(legacyCopySchema.join(';'));
-  for (const [index, documents] of copies.entries()) await client.execute({ sql: 'INSERT INTO legacy_firestore_captures VALUES (?, ?, ?, ?, ?, ?, ?)', args: [String(index).repeat(64), 'saln-tracker-ph', 'public_reader', `2026-12-0${index + 1}T00:00:00.000Z`, documents.length, '{}', JSON.stringify(documents)] });
+  for (const [index, documents] of copies.entries()) await storeCapture(client, documents, `2026-12-0${index + 1}T00:00:00.000Z`);
   await client.executeMultiple(await change('0001-copy.sql'));
 
   const history = (await client.execute("SELECT changed_at, row_id, action, old_values, new_values FROM audit_log WHERE note LIKE 'From the copies%' ORDER BY id")).rows;
@@ -152,20 +150,20 @@ test('the site reads only the latest position of each official', () => withDatab
   await storeOfficials(db, [{ id: 'sample', name: 'Sample', position: 'Vice President', saln_records: [{ year: 2023 }] }]);
   await client.execute("INSERT INTO position (official_id, title, is_latest) VALUES ('sample', 'Senator', 0)");
   await readingFrom(url, async () => {
-    assert.deepEqual((await readLegacyRecords())!.profiles.map(profile => [profile.id, profile.position]), [['sample', 'Vice President']]);
+    assert.deepEqual((await readOfficials())!.profiles.map(profile => [profile.id, profile.position]), [['sample', 'Vice President']]);
   });
 }));
 
 test('the site reads in one read-only batch, returns nothing for empty tables and fails without them', async t => {
   await withDatabase(({ client, url }) => readingFrom(url, async () => {
     const calls = (['batch', 'execute', 'executeMultiple', 'migrate', 'transaction'] as const).map(name => t.mock.method(Object.getPrototypeOf(client) as typeof client, name));
-    assert.equal(await readLegacyRecords(), null);
+    assert.equal(await readOfficials(), null);
     assert.deepEqual(calls.map(call => call.mock.callCount()), [1, 0, 0, 0, 0]);
     assert.equal(calls[0].mock.calls[0].arguments[1], 'read');
     t.mock.restoreAll();
   }));
   await withDatabase(({ url }) => readingFrom(url, async () => {
-    await assert.rejects(readLegacyRecords(), /no such table/);
+    await assert.rejects(readOfficials(), /no such table/);
   }), false);
 });
 

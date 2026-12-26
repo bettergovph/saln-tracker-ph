@@ -73,15 +73,15 @@ export async function writeReviewedIdentities(db: ArchiveWriter, manifestId: str
     ...entry.slugs.map(value => ({ kind: "slug" as const, value })),
     ...entry.identifiers.map(value => ({ kind: "identifier" as const, value })),
   ].map(alias => ({ ...alias, personId: entry.person.id, sourceUrl: entry.sourceUrl, manifestId })));
-  if (new Set(aliases.map(row => `${row.kind}:${row.value}`)).size !== aliases.length) throw new Error("Legacy aliases collide within this manifest");
+  if (new Set(aliases.map(row => `${row.kind}:${row.value}`)).size !== aliases.length) throw new Error("legacyPeople aliases collide within this manifest");
   await checkPersonIdentifiers(db, aliases, graph);
   const missingAliases = missingRows(await db.select().from(schema.personAliases), aliases, row => `${row.kind}:${row.value}`, "Person alias", verifyOnly);
   if (missingAliases.length) await db.insert(schema.personAliases).values(missingAliases);
   const documents = input.documents.map(row => ({ ...row, manifestId }));
   for (const row of documents) {
     const [document] = await db.select().from(schema.sourceDocuments).where(and(eq(schema.sourceDocuments.id, row.sourceDocumentId), eq(schema.sourceDocuments.sha256, row.sha256)));
-    if (!document || document.mediaType !== "application/pdf") throw new Error("Legacy PDF must match an acquired PDF Source Document's exact checksum");
+    if (!document || document.mediaType !== "application/pdf") throw new Error("Original PDF must match an acquired PDF Source Document's exact checksum");
   }
-  const missingDocuments = missingRows(await db.select().from(schema.documentPath), documents, row => row.path, "Legacy document", verifyOnly);
+  const missingDocuments = missingRows(await db.select().from(schema.documentPath), documents, row => row.path, "Original PDF path", verifyOnly);
   if (missingDocuments.length) await db.insert(schema.documentPath).values(missingDocuments);
 }

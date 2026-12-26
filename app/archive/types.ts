@@ -19,7 +19,7 @@ export interface Person {
   slug: string;
   canonicalName: string;
   nameVariants: string[];
-  legacySlugs: string[];
+  aliasSlugs: string[];
   eligibility: "eligible" | "unverified" | "disputed";
 }
 
@@ -169,7 +169,7 @@ export interface Archive {
   listPeople(): Promise<PersonRecord[]>;
   findPersonBySlug(slug: string): Promise<PersonRecord | null>;
   findSourceDocument(sha256: string): Promise<SourceDocument | null>;
-  findLegacyDocument(path: string): Promise<SourceDocument | null>;
+  findDocumentByPath(path: string): Promise<SourceDocument | null>;
 }
 
 export interface DirectoryFilters { q: string; office: string; jurisdiction: string; tenure: '' | 'current' | 'former'; documents: '' | 'available' | 'none'; year: string; page: number }

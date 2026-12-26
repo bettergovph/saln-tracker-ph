@@ -20,7 +20,7 @@ Builds run on Node 22.19 or later. Cloudflare sets `WORKERS_CI_COMMIT_SHA`, whic
 
 Before merging, check the build command. Production has been serving a repository snapshot without Turso credentials. The normal `npm run build` on `main` expects Turso and will fail at request time without them. The `npm run deploy` shortcut also rebuilds in that mode.
 
-`npm run build:recovery` packages 50 saved Legacy profiles and 134 entries. It replays the release manifests in a temporary local database, checks the release plan and published snapshot, and packages only the public projection for the 27 eligible Reviewed Archive profiles. The two sets overlap. The build stops if reviewed filings are added or the reviewed directory outgrows one page. This mode displays a saved-records notice and disables private Source Tips. It cannot show database-only changes.
+`npm run build:recovery` packages 50 saved profiles and 134 SALN entries. It replays the release manifests in a temporary local database, checks the release plan and published snapshot, and packages only the public projection for the 27 eligible Reviewed Archive profiles. The two sets overlap. The build stops if reviewed filings are added or the reviewed directory outgrows one page. This mode displays a saved-records notice and disables private Source Tips. It cannot show database-only changes.
 
 To test a recovery build locally, use Node 22.19 or later and run these commands from a clean checkout.
 

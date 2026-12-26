@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { verifyReleaseHttp, rehearseStageOne } from '../scripts/verify-release';
 import { previewProfiles } from '../app/archive/preview-filings.server';
-import saved from '../data/preview/legacy-public-2026-10-18.json';
+import saved from '../data/preview/officials-2026-10-18.json';
 
 const [, , base, revision] = process.argv;
 assert.ok(base && revision, 'Usage: node --import tsx cloudflare/verify.ts <origin> <revision>');
@@ -31,7 +31,7 @@ for (const profile of profiles) {
   assert.ok(home.includes(path), path);
   const response = await get(path);
   assert.equal(response.status, 200, path);
-  assert.equal((await response.text()).match(/id="legacy-entry-\d+"/g)?.length ?? 0, profile.saln_records.length, path);
+  assert.equal((await response.text()).match(/id="entry-\d+"/g)?.length ?? 0, profile.saln_records.length, path);
 }
 console.log('Verified profiles', profiles.length);
 for (const file of pdfs) {

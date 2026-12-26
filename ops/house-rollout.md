@@ -23,7 +23,7 @@ The captured member set is complete as an observed source candidate. It is **not
 
 ## Typed geography and identity
 
-Use `office-house-representative-ph` for House membership. Keep `office-house-speaker-ph` separate. Reuse the reviewed D027 Person (`person-faustino-bojie-dy-iii`) and representative Tenure. J027 remains a different Person. Review other identities against the existing legacy audit and approved People; a similar name is insufficient.
+Use `office-house-representative-ph` for House membership. Keep `office-house-speaker-ph` separate. Reuse the reviewed D027 Person (`person-faustino-bojie-dy-iii`) and representative Tenure. J027 remains a different Person. Review other identities against the existing Firebase audit and approved People; a similar name is insufficient.
 
 District representatives use a `legislative_district` Constituency. New mappings use a reviewed legislative district Jurisdiction and province/city relationships where the source supports them. Reuse existing approved IDs. A source area label is not a verified parent relationship. D027 is an explicit exception to the new-mapping rule: reuse `constituency-isabela-6` and its approved `province` Jurisdiction `jurisdiction-isabela` unchanged. The ticket map records this exception for HOUSE-00 and HOUSE-D11. A source discrepancy blocks that import until a separate supported migration is designed and approved; the current Editorial Correction workflow does not change Constituencies or Jurisdictions.
 
@@ -34,7 +34,7 @@ Keep actual Tenure start/end dates and Assumption Method unknown until supported
 ## Blocking edges and work order
 
 1. Close #66 with the proven production workflow and explicit acceptance. Obtain approval of this concrete ticket map and record it in `approvalRef` before creating any House issues or importing House data. Approval does not close #68 or satisfy its reviewed Roster Snapshot criterion.
-2. HOUSE-00 reviews the full source projection, exclusions, disputed labels and shared geography IDs. It freezes the existing Person/legacy identity index and shared Office/Constituency/Jurisdiction IDs. Agree the Snapshot verification date and qualifying dated holding evidence for every member, including reused D027. Plan a shared source that identifies each member or member-specific sources. The undated directory and its capture date do not supply a publication date.
+2. HOUSE-00 reviews the full source projection, exclusions, disputed labels and shared geography IDs. It freezes the existing Person and former-key identity index and shared Office/Constituency/Jurisdiction IDs. Agree the Snapshot verification date and qualifying dated holding evidence for every member, including reused D027. Plan a shared source that identifies each member or member-specific sources. The undated directory and its capture date do not supply a publication date.
 3. Prepare and accept HOUSE-D01 as the district pilot. Then prepare HOUSE-D02 through HOUSE-D23 from the same accepted baseline.
 4. HOUSE-D-ACCEPT reconciles all 253 district source IDs. Its acceptance permits the party-list pilot HOUSE-P01.
 5. Accept HOUSE-P01. Then prepare HOUSE-P02 through HOUSE-P06. HOUSE-P-ACCEPT reconciles all 64 party-list source IDs.
@@ -52,7 +52,7 @@ Each batch in the JSON map declares all seven criteria below. Copy these criteri
 
 1. **Evidence:** Review attributable Person/Office evidence for every listed source ID. Each member needs a citation supporting `person`, `office` and `holdsOffice`, with a day-precision `publishedDate` on or before the agreed Snapshot `verifiedAsOf` date. The evidence must establish holding the membership Office as of that date and pass `validateReviewedRoster`. The undated live directory and its capture date alone do not qualify. Resolve conflicts with citations. Preserve exact source names and unknown actual Tenure date precision. Missing dated holding evidence blocks batch acceptance.
 2. **Manifest:** Use reviewed immutable manifests with the accepted shared IDs and reviewed batch Person/Tenure IDs. Keep corrections append-only. Import once and prove unchanged replay. Reuse existing People and Tenures.
-3. **Profile:** Check every canonical route, alias/legacy redirect, citation, Constituency and date precision. Use plain SALN coverage and source-availability messages when no Source Document is acquired. Keep Chamber Leadership separate.
+3. **Profile:** Check every canonical route, alias and old-URL redirect, citation, Constituency and date precision. Use plain SALN coverage and source-availability messages when no Source Document is acquired. Keep Chamber Leadership separate.
 4. **Document:** Inventory candidate SALNs. Preserve exact acquired bytes, provenance, Filer Name, Reporting Date, checksums and sizes. Verify immutable R2 keys and open/download responses. Bind each declared summary to exact pages. Zero trustworthy documents is an explicit archive finding, not a missing-file allegation. Record rejected candidates and overflow.
 5. **Reconciliation:** Account for every batch source ID exactly once. Compare reviewed Person/Tenure mappings, manifest ledger, counts, source checksums, accepted/rejected candidates and route resolution. Review expected changes to the shared baseline separately from batch totals.
 6. **Staging:** Use the isolated develop environment and operator credentials. Verify the exact revision, database/R2 separation, read-only runtime, snapshot replay, profile/document routes and Source Tip exclusion. Validate the batch membership payload with `validateReviewedRoster` before acceptance; missing dated holding evidence blocks the batch. A partial House batch must not replace the complete House Roster Snapshot scope. HOUSE-FINAL must pass the Home acceptance gate before publication.
@@ -66,7 +66,7 @@ On the exact staging revision, verify the rendered House section and search resu
 
 ## Fresh-context packet
 
-Each issue must link this source capture and its exact batch in the ticket map. Include the accepted HOUSE-00 shared mapping/identity index, relevant legacy audit rows, at most 12 source member URLs, applicable manifests, expected counts, artifact checksums and the seven acceptance criteria. Include the latest accepted staging revision and production workflow report. Stop if those records disagree or a source member changed.
+Each issue must link this source capture and its exact batch in the ticket map. Include the accepted HOUSE-00 shared mapping/identity index, relevant Firebase audit rows, at most 12 source member URLs, applicable manifests, expected counts, artifact checksums and the seven acceptance criteria. Include the latest accepted staging revision and production workflow report. Stop if those records disagree or a source member changed.
 
 For a changed House source, save a new dated capture and review its differences. Keep this capture unchanged. A new source count or checksum requires a reviewed update to the ticket map and approval before publication or import.
 

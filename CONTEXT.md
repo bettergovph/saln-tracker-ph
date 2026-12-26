@@ -23,7 +23,7 @@ An alternate spelling, ordering, or former name associated with the same Person 
 _Avoid_: Separate person
 
 **Identity Match**:
-A reviewed determination that multiple names or legacy records refer to the same Person. Name similarity alone does not establish identity.
+A reviewed determination that multiple names or older records refer to the same Person. Name similarity alone does not establish identity.
 _Avoid_: Automatic merge, fuzzy-name identity
 
 **Disputed Fact**:
@@ -84,8 +84,16 @@ _Avoid_: Invented seat number, jurisdiction
 
 ### SALN archive
 
-**Legacy Record**:
-A preserved entry from the earlier tracker, displayed with its original values in ordinary SALN wording, without a migration label. It does not establish a Verified Tenure, acquired Source Document, reviewed Transcription, or Archive eligibility.
+**Official**:
+A person listed on the default pages, elected or appointed. Being listed does not establish a Verified Tenure or Archive eligibility.
+_Avoid_: Elected Official, Archive-Eligible Person
+
+**Position**:
+A title an Official holds or held, with one marked as latest. It is not a reviewed Tenure.
+_Avoid_: Tenure, Office
+
+**SALN Entry**:
+A SALN shown on the default pages for one Official and year, with the values and source the tracker holds, in ordinary SALN wording. It is not a reviewed Filing, acquired Source Document or Transcription.
 _Avoid_: Reviewed Filing, verified total
 
 **SALN**:
@@ -182,4 +190,4 @@ _Avoid_: Public upload, published evidence, verified fact
 
 **Public Data Snapshot**:
 A versioned machine-readable export of public reviewed archive metadata and Source Document checksums from one production release.
-_Avoid_: Live API, legacy audit export, unverified queue
+_Avoid_: Live API, Firebase audit export, unverified queue
