@@ -14,7 +14,7 @@ import { PageMasthead } from './layout/PageMasthead';
 import { OfficialPortrait } from './OfficialPortrait';
 import { OfficialFilters } from './OfficialFilters';
 import { DirectoryPanel } from './DirectoryPanel';
-import { FilingPreview, ProfileTimeline, type PreviewSource } from './ProfileTimeline';
+import { FilingPreview, ProfileTimeline, type TimelineItem } from './ProfileTimeline';
 
 const decimalFormat = new Intl.NumberFormat('en-PH', { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const decimalAmount = (value: number | null) => value === null ? null : decimalFormat.format(value);
@@ -186,11 +186,13 @@ export function OfficialProfile({ profile }: { profile: Official }) {
     const asOf = date && (date !== `December 31, ${record.year}` || profile.saln_records.filter(item => item.year === record.year).length > 1) ? date : undefined;
     return { record, index, entryId, links, previews, copies, redacted, asOf };
   }).sort((a, b) => b.record.year - a.record.year);
-  const years = new Map<number, { year: string; href: string; count: number; preview?: PreviewSource }>();
+  const years = new Map<number, TimelineItem>();
   for (const { record, entryId, previews, redacted } of records) {
-    const item = years.get(record.year) ?? { year: String(record.year), href: `#${entryId}`, count: 0 };
+    const item: TimelineItem = years.get(record.year) ?? { year: String(record.year), href: `#${entryId}`, count: 0 };
     item.count += 1;
-    item.preview ??= redacted?.preview ?? previews[0];
+    const preview = redacted?.preview ?? previews[0];
+    item.entries = { ...item.entries, [`#${entryId}`]: preview };
+    item.preview ??= preview;
     years.set(record.year, item);
   }
   return <>

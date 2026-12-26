@@ -3,7 +3,13 @@ import { PdfPreview } from './PdfPreview';
 import { Button } from './ui/Button';
 
 export type PreviewSource = { entryId: string; year: string; src: string; title: string; label?: string };
-type TimelineItem = { year: string; href: string; count: number; preview?: PreviewSource };
+export type TimelineItem = { year: string; href: string; count: number; preview?: PreviewSource; entries?: Record<string, PreviewSource | undefined> };
+
+/** The year a link belongs to, with that entry's own PDF. The timeline links to a year's first entry only. */
+export function linkedPeriod(items: TimelineItem[], hash: string) {
+  const item = items.find(({ href, entries }) => href === hash || (entries && hash in entries));
+  return item && { year: item.year, preview: item.entries?.[hash] ?? item.preview };
+}
 
 const PreviewContext = createContext<{
   selected?: PreviewSource;
@@ -26,7 +32,7 @@ export function ProfileTimeline({ items, children }: { items: TimelineItem[]; ch
   // A specific PDF overrides the year's default. Closing the pane clears both.
   const [selection, setSelection] = useState<PreviewSource | null>();
   const firstPreview = items.find(item => item.preview)?.preview;
-  const period = items.find(item => item.href === hash);
+  const period = linkedPeriod(items, hash);
   const automatic = wide && selection === undefined && !!firstPreview;
   const selected = automatic ? (period ? period.preview : firstPreview) : selection ?? undefined;
   const year = selected?.year ?? (automatic ? period?.year : undefined);
