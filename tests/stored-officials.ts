@@ -7,6 +7,17 @@ import { asset, liability, official, position, saln } from '../app/db/schema';
 
 type StoredProfile = Partial<Omit<Official, 'saln_records'>> & { id: string; name: string; saln_records?: (Partial<SalnEntry> & { year: number })[] };
 
+/** Give each plain value the type label that the saved Firebase copy used. */
+function labeled(value: unknown): unknown {
+  if (value === null) return { type: 'null' };
+  if (Array.isArray(value)) return { type: 'array', values: value.map(labeled) };
+  if (typeof value === 'object') return { type: 'map', fields: Object.fromEntries(Object.entries(value).map(([key, child]) => [key, labeled(child)])) };
+  return { type: typeof value, value };
+}
+
+/** One profile as the saved Firebase copy stored it. */
+export const savedProfile = (id: string, data: object) => ({ id, path: `officials/${id}`, data: labeled(data) });
+
 /** Save one capture where data/changes/0001-copy.sql reads it. No current code creates this table. */
 export async function storeCapture(client: Client, documents: unknown[], capturedAt: string) {
   await client.execute('CREATE TABLE IF NOT EXISTS legacy_firestore_captures (data_sha256 TEXT PRIMARY KEY, captured_at TEXT, documents_json TEXT)');
