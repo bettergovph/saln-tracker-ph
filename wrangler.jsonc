@@ -7,6 +7,10 @@
   "compatibility_flags": ["nodejs_compat"],
   // Required by Workers Builds for non-production branches. Previews use saved public data.
   "previews": {},
+  // Off, because it was a second copy of the live site that search engines could index.
+  "workers_dev": false,
+  // PR preview addresses. Cloudflare marks them noindex. If omitted, this can follow workers_dev and turn off.
+  "preview_urls": true,
   "assets": {
     "binding": "ASSETS",
     // run_worker_first is generated in vite.config.ts from cloudflare/worker-first.ts.
