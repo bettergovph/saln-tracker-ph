@@ -14,6 +14,8 @@ Use these settings in **Workers & Pages → saln-tracker-ph → Settings → Bui
 
 Keep the [required `previews` block](https://developers.cloudflare.com/workers/previews/configuration/) in `wrangler.jsonc` even when there are no preview bindings. The Vite plugin writes the deployable config to `build/server/wrangler.json`. Check with `npx wrangler preview` on a feature branch. A successful `wrangler deploy --dry-run` does not validate preview settings. A preview deployment may have no public URL if preview URLs are disabled.
 
+`workers_dev` is off so that `saln.bettergov.ph` is the only public address of the live site. The custom domain is set in the Cloudflare dashboard, not in `wrangler.jsonc`. Keep `preview_urls` on, because PR previews need it.
+
 Builds run on Node 22.19 or later. Cloudflare sets `WORKERS_CI_COMMIT_SHA`, which `/ping` reports in `x-archive-revision`.
 
 ## Reproducing the read-only site
