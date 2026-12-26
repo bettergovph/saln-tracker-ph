@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -15,10 +15,13 @@ test('import CLIs reject unsupported flags and mismatched staging storage before
   const url = `file:${join(directory, 'archive.db')}`;
   const objects = join(directory, 'objects');
   const env = { ...process.env, TURSO_DATABASE_URL: url, TURSO_AUTH_TOKEN: '', ARCHIVE_STORAGE: 'local', ARCHIVE_OBJECT_DIR: objects };
-  const run = (script: string, args: string[]) => spawnSync(process.execPath, ['--import', 'tsx', script, ...args], { env, encoding: 'utf8' });
+  // Asynchronous so commands that must be rejected, and so write nothing, can run side by side.
+  const run = (script: string, args: string[], overrides: NodeJS.ProcessEnv = {}, timeout = 0) => new Promise<{ status: unknown; stderr: string }>(resolve => {
+    execFile(process.execPath, ['--import', 'tsx', script, ...args], { env: { ...env, ...overrides }, encoding: 'utf8', timeout }, (error, _stdout, stderr) => resolve({ status: error ? error.code : 0, stderr }));
+  });
   const { client, db } = connectArchive({ url });
   try {
-    const migration = run('scripts/migrate.ts', ['--environment', 'local']);
+    const migration = await run('scripts/migrate.ts', ['--environment', 'local']);
     assert.equal(migration.status, 0, migration.stderr);
     const person = JSON.parse(await readFile(new URL('../data/reviewed/0001-ferdinand-marcos-jr.json', import.meta.url), 'utf8'));
     await importReviewedPerson(db, person);
@@ -39,26 +42,28 @@ test('import CLIs reject unsupported flags and mismatched staging storage before
     const documentPath = join(directory, 'synthetic.pdf');
     await writeFile(manifestPath, JSON.stringify(manifest));
     await writeFile(documentPath, bytes);
-    for (const [script, args] of [
-      ['scripts/import-person.ts', ['data/reviewed/0002-risa-hontiveros.json']],
-      ['scripts/import-filing.ts', [manifestPath, documentPath]],
-    ] as const) {
-      const rejected = run(script, [...args, '--down', '--environment', 'local']);
-      assert.equal(rejected.status, 1, `${script} must reject --down`);
-      assert.deepEqual(await archive.listPeople(), before);
-      assert.equal(await createLocalDocumentStorage(objects).get(sha256), null);
-    }
-    const imported = run('scripts/import-filing.ts', [manifestPath, documentPath, '--environment', 'local']);
+    const staging = { ARCHIVE_ENVIRONMENT: 'staging', TURSO_DATABASE_URL: 'libsql://archive-staging.example.invalid', TURSO_AUTH_TOKEN: 'synthetic-write-token', STAGING_TURSO_HOST: 'archive-staging.example.invalid', ARCHIVE_STORAGE: 'r2', R2_ENDPOINT: 'https://r2-staging.example.invalid', R2_BUCKET: 'documents-staging', R2_ACCESS_KEY_ID: 'synthetic-key', R2_SECRET_ACCESS_KEY: 'synthetic-secret', STAGING_R2_ENDPOINT: 'https://r2-staging.example.invalid', STAGING_R2_BUCKET: 'documents-staging' };
+    await Promise.all([
+      ...([
+        ['scripts/import-person.ts', ['data/reviewed/0002-risa-hontiveros.json']],
+        ['scripts/import-filing.ts', [manifestPath, documentPath]],
+      ] as const).map(async ([script, args]) => {
+        const rejected = await run(script, [...args, '--down', '--environment', 'local']);
+        assert.equal(rejected.status, 1, `${script} must reject --down`);
+      }),
+      ...[{ R2_BUCKET: 'different-bucket' }, { R2_ENDPOINT: 'https://different-r2.example.invalid' }, { STAGING_R2_BUCKET: '' }, { STAGING_R2_ENDPOINT: '' }].map(async changed => {
+        const rejected = await run('scripts/import-filing.ts', [manifestPath, documentPath, '--environment', 'staging'], { ...staging, ...changed }, 30_000);
+        assert.equal(rejected.status, 1, rejected.stderr);
+        assert.match(rejected.stderr, /Document storage does not match the reviewed staging target/);
+      }),
+    ]);
+    assert.deepEqual(await archive.listPeople(), before);
+    assert.equal(await createLocalDocumentStorage(objects).get(sha256), null);
+    const imported = await run('scripts/import-filing.ts', [manifestPath, documentPath, '--environment', 'local']);
     assert.equal(imported.status, 0, imported.stderr);
     assert.equal((await archive.findPersonBySlug(person.person.slug))?.filings.length, 1);
     assert.deepEqual(await createLocalDocumentStorage(objects).get(sha256), bytes);
-    const staging = { ...env, ARCHIVE_ENVIRONMENT: 'staging', TURSO_DATABASE_URL: 'libsql://archive-staging.example.invalid', TURSO_AUTH_TOKEN: 'synthetic-write-token', STAGING_TURSO_HOST: 'archive-staging.example.invalid', ARCHIVE_STORAGE: 'r2', R2_ENDPOINT: 'https://r2-staging.example.invalid', R2_BUCKET: 'documents-staging', R2_ACCESS_KEY_ID: 'synthetic-key', R2_SECRET_ACCESS_KEY: 'synthetic-secret', STAGING_R2_ENDPOINT: 'https://r2-staging.example.invalid', STAGING_R2_BUCKET: 'documents-staging' };
-    for (const changed of [{ R2_BUCKET: 'different-bucket' }, { R2_ENDPOINT: 'https://different-r2.example.invalid' }, { STAGING_R2_BUCKET: '' }, { STAGING_R2_ENDPOINT: '' }]) {
-      const rejected = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/import-filing.ts', manifestPath, documentPath, '--environment', 'staging'], { env: { ...staging, ...changed }, encoding: 'utf8', timeout: 5000 });
-      assert.equal(rejected.status, 1, rejected.stderr);
-      assert.match(rejected.stderr, /Document storage does not match the reviewed staging target/);
-    }
-    const rollback = run('scripts/migrate.ts', ['--environment', 'local', '--down']);
+    const rollback = await run('scripts/migrate.ts', ['--environment', 'local', '--down']);
     assert.equal(rollback.status, 0, rollback.stderr);
     assert.deepEqual((await client.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%'")).rows, []);
   } finally {
