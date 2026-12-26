@@ -6,9 +6,8 @@ import test from 'node:test';
 import { migrate } from 'drizzle-orm/libsql/migrator';
 import { connectArchive } from '../app/db/client.server';
 import { readOfficials } from '../app/db/officials.server';
-import { typedFirestoreValue } from '../scripts/firebase-capture';
 import { migrateArchive, rollbackArchive } from '../scripts/migrate';
-import { storeCapture, storeOfficials } from './stored-officials';
+import { savedProfile, storeCapture, storeOfficials } from './stored-officials';
 
 const change = (name: string) => readFile(new URL(`../data/changes/${name}`, import.meta.url), 'utf8');
 
@@ -31,10 +30,9 @@ test('the copy keeps earlier changes in the audit log and its check finds any di
   const senator = { name: 'Sample Person', slug: 'sample', position: 'Senator', agency: 'LEGISLATIVE', status: 'active', term_start: null, term_end: null, saln_records: [
     { year: 2023, total_assets: 100.25, total_liabilities: null, net_worth: 90, date_filed: null, status: 'submitted', source_url: 'https://example.org/a', source_description: 'A', assets: [{ description: 'Land', value: 100.25 }], liabilities: [{ creditor: 'Bank', nature: 'Loan', balance: 10.5 }] },
   ] };
-  const document = (id: string, value: object) => ({ id, path: `officials/${id}`, data: typedFirestoreValue(value) });
   const copies = [
-    [document('sample', senator)],
-    [document('sample', { ...senator, position: 'Former Senator', status: 'inactive', term_end: '2025-06-30' }), document('added', { ...senator, slug: 'added', saln_records: [] })],
+    [savedProfile('sample', senator)],
+    [savedProfile('sample', { ...senator, position: 'Former Senator', status: 'inactive', term_end: '2025-06-30' }), savedProfile('added', { ...senator, slug: 'added', saln_records: [] })],
   ];
   for (const [index, documents] of copies.entries()) await storeCapture(client, documents, `2026-12-0${index + 1}T00:00:00.000Z`);
   await client.executeMultiple(await change('0001-copy.sql'));

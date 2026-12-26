@@ -12,8 +12,7 @@ import { connectArchive } from '../app/db/client.server';
 import type { Official, SalnEntry } from '../app/db/officials.server';
 import Home, { loader as loadHome } from '../app/routes/home';
 import Person, { loader as loadPerson } from '../app/routes/official.$slug';
-import { typedFirestoreValue } from '../scripts/firebase-capture';
-import { storeCapture } from './stored-officials';
+import { savedProfile, storeCapture } from './stored-officials';
 import { migrateArchive } from '../scripts/migrate';
 import baseline from './fixtures/officials-2026-10-18.json';
 
@@ -56,7 +55,7 @@ async function withCopiedProfiles(profiles: Official[], check: () => Promise<voi
   try {
     // The copy change reads a saved capture: here, only the fixed public fields.
     await migrateArchive(db);
-    await storeCapture(client, profiles.map(({ id, ...data }) => ({ id, path: `officials/${id}`, data: typedFirestoreValue(data) })), baseline.capturedAt);
+    await storeCapture(client, profiles.map(({ id, ...data }) => savedProfile(id, data)), baseline.capturedAt);
     // Then the change that fills the tables the site reads.
     await client.executeMultiple(await readFile(new URL('../data/changes/0001-copy.sql', import.meta.url), 'utf8'));
     assert.equal((await client.execute(await readFile(new URL('../data/changes/0001-check.sql', import.meta.url), 'utf8'))).rows[0].differences, 0);

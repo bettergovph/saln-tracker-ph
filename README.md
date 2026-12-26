@@ -123,8 +123,8 @@ Profiles and Public Data Snapshots use corrected metadata and show the correctio
 
 ## Historical capture
 
-`archive:capture-firebase` and `archive:audit-firebase` are explicit operator audit commands. Their Firebase SDKs are development dependencies under `scripts/`, with no public app import path. Raw captures remain private and ignored. The complete database capture remains unverified until read-authorized ADC is available; a public collection capture is not a database backup. Firestore write/deploy commands have been retired. No remote Firestore data is deleted by this cleanup.
+The commands that captured and audited the old Firebase data are removed, together with their Firebase packages. The result of the audit stays in `data/audits/legacy-2026-10-02/audit.json`. It covers the records the old site could read publicly; it is not a backup of the whole Firebase database. The Firestore data itself has not been deleted. The [record of the Firebase copy](ops/firebase-migration.md) says how to get the commands back.
 
-The site no longer reads Firebase or the saved copy of it; see [changing the default pages' data](ops/data-changes.md) and the [record of the Firebase copy](ops/firebase-migration.md). A new development or staging database gets the default pages' data from a copy of the production tables, because the old Firebase collection is outdated.
+The site no longer reads Firebase or the saved copy of it; see [changing the default pages' data](ops/data-changes.md). A new development or staging database gets the default pages' data from a copy of the production tables, because the old Firebase collection is outdated.
 
 Current Git-held PDFs remain until the rollback deadline and complete R2 URL/recovery verification pass. Normal file removal must preserve Git history.
