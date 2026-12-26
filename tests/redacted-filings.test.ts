@@ -5,30 +5,28 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router';
-import { previewProfiles } from '../app/archive/preview-filings.server';
 import filings from '../app/archive/redacted-filings.json';
 import { OfficialProfile } from '../app/components/Officials';
 import Resources from '../app/routes/resources';
+import saved from '../data/preview/officials.json';
 import baseline from './fixtures/officials-2026-10-18.json';
 
 test('Each profile offers its redacted download with separate source and copy hashes', async () => {
   const html = renderToStaticMarkup(createElement(StaticRouter, { location: '/resources' }, createElement(Resources)));
   assert.doesNotMatch(html, /href="\/saln\//);
-  const profiles = previewProfiles(baseline.profiles);
-  assert.deepEqual(previewProfiles(profiles), profiles);
   const paths = (await readdir('public/saln/redacted')).map(name => '/saln/redacted/' + name);
   assert.deepEqual(paths.sort(), filings.map(item => item.path).sort());
   const originals = new Set(filings.map(item => item.originalSha256));
   for (const filing of filings) {
-    const matches = profiles.filter(profile => profile.id === filing.profileId);
+    const matches = saved.profiles.filter(profile => profile.id === filing.profileId);
     assert.equal(matches.length, 1);
     const profile = matches[0];
     const entries = profile.saln_records.filter(row => row.year === filing.year);
     assert.equal(entries.length, 1);
     const entry = entries[0];
-    assert.equal(Math.round((entry.total_assets! - entry.total_liabilities!) * 100), Math.round(entry.net_worth! * 100));
+    assert.equal(Math.round((filing.totalAssets - filing.totalLiabilities) * 100), Math.round(filing.netWorth * 100));
     const html = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(OfficialProfile, { profile })));
-    assert.doesNotMatch(html, /The profile lists/);
+    assert.equal(html.includes('The profile lists'), entry.net_worth !== filing.netWorth);
     assert.equal(html.split('href="' + filing.source + '"').length, 2);
     const bytes = await readFile('public' + filing.path);
     const hash = createHash('sha256').update(bytes).digest('hex');

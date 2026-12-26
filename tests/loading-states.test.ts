@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createElement as h, type ComponentType } from 'react';
 import { renderToPipeableStream } from 'react-dom/server';
 import { StaticRouterProvider, createStaticHandler, createStaticRouter } from 'react-router';
-import baseline from './fixtures/officials-2026-10-18.json';
+import saved from '../data/preview/officials.json';
 import Home, { headers, loader as home } from '../app/routes/home';
 import { headers as peopleHeaders, loader as people } from '../app/routes/people';
 import Profile, { headers as officialHeaders, loader as official, meta as officialMeta } from '../app/routes/official.$slug';
@@ -49,14 +49,14 @@ test('a direct visit to Home sends the header and a skeleton before its records,
   assert.ok(early.includes('<noscript><style>.stream-fallback{display:none}div[hidden][id^=S\\:]{display:block!important}</style></noscript>'), 'CSS must reach the browser unescaped');
   // Without scripts React's segment is never moved, so it must hold the whole page body.
   assert.match(late, /^<div hidden id="S:0"><main id="main-content".*<\/main><footer/s);
-  const [{ saln_records: [{ net_worth }] }] = baseline.profiles;
-  assert.ok(late.includes(baseline.profiles[0].name));
-  assert.ok(late.includes((net_worth as number).toLocaleString('en-US', { minimumFractionDigits: 2 })), 'the exact baseline amount');
+  const [{ saln_records: [{ net_worth }] }] = saved.profiles;
+  assert.ok(late.includes(saved.profiles[0].name));
+  assert.ok(late.includes((net_worth as number).toLocaleString('en-US', { minimumFractionDigits: 2 })), 'the exact saved amount');
 });
 
 test('Home and a profile still open for a visitor who was browsing during the rename from `legacy`', async () => {
   Object.assign(process.env, preview);
-  const [{ id, name }] = baseline.profiles;
+  const [{ id, name }] = saved.profiles;
   const records = await (await home(args('/', {}))).data.records;
   const { data: profile } = await official(routeArgs({ request: new Request(`http://localhost/official/${id}`), params: { slug: id }, context: {} }, '/official/:slug'));
   assert.ok(records.legacy && profile.legacy);
@@ -86,7 +86,7 @@ test('only direct visits to Home and the directory stream', async () => {
     assert.ok(!(records instanceof Promise), request.join(' '));
   }
   const complete = (await home(args('/'))).data;
-  assert.equal((complete.records as { officials: { profiles: unknown[] } }).officials.profiles.length, baseline.profiles.length + 1);
+  assert.equal((complete.records as { officials: { profiles: unknown[] } }).officials.profiles.length, saved.profiles.length);
   assert.ok((await people(args('/people?view=reviewed', document))).data.directory instanceof Promise);
   for (const request of [['/people?view=reviewed'], ['/people?view=reviewed', { 'Sec-Fetch-Dest': 'empty' }]] as [string, HeadersInit?][]) {
     assert.equal(((await people(args(...request))).data.directory as { total: number }).total, 0, request.join(' '));
@@ -95,7 +95,7 @@ test('only direct visits to Home and the directory stream', async () => {
 
 test('page data is kept for five minutes, except on a direct visit, and errors are never stored', async () => {
   Object.assign(process.env, preview);
-  const slug = baseline.profiles[0].id;
+  const slug = saved.profiles[0].id;
   for (const [loader, routeHeaders, path] of [[home, headers, '/'], [people, peopleHeaders, '/people?view=reviewed'], [official, officialHeaders, `/official/${slug}`]] as const) {
     for (const [request, expected] of [[undefined, 'private, max-age=300'], [document, 'no-cache']] as const) {
       const a = args(path, request);

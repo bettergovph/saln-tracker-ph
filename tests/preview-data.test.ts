@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadConfigFromFile } from 'vite';
-import baseline from './fixtures/officials-2026-10-18.json';
+import saved from '../data/preview/officials.json';
 import { loader as home } from '../app/routes/home';
 import { loader as official } from '../app/routes/official.$slug';
 import { readOfficials } from '../app/db/officials.server';
@@ -9,19 +9,14 @@ import { routeArgs } from './route-args';
 
 test('the configured local preview shows all saved Home and profile records without a database', async () => {
   const settings = { ARCHIVE_ENVIRONMENT: 'preview', ARCHIVE_ADAPTER: 'local', TURSO_DATABASE_URL: undefined };
-  const saved = Object.fromEntries(Object.keys(settings).map(key => [key, process.env[key]]));
+  const before = Object.fromEntries(Object.keys(settings).map(key => [key, process.env[key]]));
   for (const [key, value] of Object.entries(settings)) {
     if (value === undefined) delete process.env[key]; else process.env[key] = value;
   }
   try {
     const listing = await (await home(routeArgs({ request: new Request('http://localhost/'), params: {}, context: {} }, '/'))).data.records;
     assert.ok(listing.officials, 'The configured preview must load the saved public records');
-    for (const profile of baseline.profiles) {
-      const shown: import("../app/db/officials.server").Official = listing.officials.profiles.find(item => item.id === profile.id)!;
-      assert.deepEqual({ ...shown, saln_records: shown.saln_records.slice(0, profile.saln_records.length) }, profile);
-    }
-    assert.equal(listing.officials.profiles.length, 50);
-    assert.equal(listing.officials.profiles.reduce((count, profile) => count + profile.saln_records.length, 0), 134);
+    assert.deepEqual(listing.officials.profiles, saved.profiles);
     for (const profile of listing.officials.profiles) {
       const { data: record } = await official(routeArgs({ request: new Request(`http://localhost/official/${profile.id}`), params: { slug: profile.id }, context: {} }, '/official/:slug'));
       assert.deepEqual(record.official, profile);
@@ -32,7 +27,7 @@ test('the configured local preview shows all saved Home and profile records with
     process.env.ARCHIVE_ENVIRONMENT = 'production';
     assert.equal(await readOfficials(), null, 'The local adapter outside preview does not serve the saved data');
   } finally {
-    for (const [key, value] of Object.entries(saved)) {
+    for (const [key, value] of Object.entries(before)) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
     }
   }

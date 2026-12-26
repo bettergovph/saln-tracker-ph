@@ -17,6 +17,7 @@ import { closeArchive } from '../app/archive/archive.server';
 import { exportPublicSnapshot } from '../app/archive/snapshot.server';
 import { applyReviewedManifest } from '../app/db/manifests.server';
 import type { Official } from '../app/db/officials.server';
+import { linkedPeriod } from '../app/components/ProfileTimeline';
 import baseline from './fixtures/officials-2026-10-18.json';
 
 test('joined source URLs render generically while nested URLs and the original record remain intact', () => {
@@ -307,10 +308,26 @@ test('profile timeline keeps same-year entries distinct and previews archive PDF
   assert.match(filings[2][2], /href="https:\/\/saln\.bettergov\.ph\.example\/saln\/report\.pdf"/);
 });
 
+test('a link to a later entry in a year opens that entry\'s PDF', () => {
+  const pdf = (entryId: string) => ({ entryId, year: '2019', src: `/saln/${entryId}.pdf`, title: entryId });
+  const items = [
+    { year: '2020', href: '#entry-1', count: 1, preview: pdf('entry-1'), entries: { '#entry-1': pdf('entry-1') } },
+    { year: '2019', href: '#entry-2', count: 3, preview: pdf('entry-2'), entries: { '#entry-2': pdf('entry-2'), '#entry-3': pdf('entry-3'), '#entry-4': undefined } },
+  ];
+  const opened = (hash: string) => linkedPeriod(items, hash)?.preview?.entryId;
+  assert.deepEqual(['#entry-1', '#entry-2', '#entry-3'].map(opened), ['entry-1', 'entry-2', 'entry-3']);
+  assert.equal(opened('#entry-4'), 'entry-2', 'an entry without a PDF falls back to its own year');
+  for (const hash of ['', '#entry-9', '#toString']) assert.equal(linkedPeriod(items, hash), undefined);
+});
+
 test('Home combines URL-backed filters and displays the selected reporting year', async () => {
-  const prior = { ARCHIVE_ENVIRONMENT: process.env.ARCHIVE_ENVIRONMENT, ARCHIVE_ADAPTER: process.env.ARCHIVE_ADAPTER };
-  Object.assign(process.env, { ARCHIVE_ENVIRONMENT: 'preview', ARCHIVE_ADAPTER: 'local' });
+  const directory = await mkdtemp(join(tmpdir(), 'saln-officials-filters-'));
+  const url = `file:${join(directory, 'archive.db')}`, { client, db } = connectArchive({ url });
+  const prior = { ARCHIVE_ADAPTER: process.env.ARCHIVE_ADAPTER, TURSO_DATABASE_URL: process.env.TURSO_DATABASE_URL, TURSO_AUTH_TOKEN: process.env.TURSO_AUTH_TOKEN };
   try {
+    await migrateArchive(db);
+    await storeOfficials(db, baseline.profiles);
+    Object.assign(process.env, { ARCHIVE_ADAPTER: 'turso', TURSO_DATABASE_URL: url }); delete process.env.TURSO_AUTH_TOKEN;
     const { loader: home } = await import('../app/routes/home');
     const load = (search: string) => home(routeArgs({ request: new Request(`http://localhost/${search}`), params: {}, context: {} }, '/'));
     const search = '?q=president&branch=EXECUTIVE&status=active&year=2022';
@@ -345,6 +362,7 @@ test('Home combines URL-backed filters and displays the selected reporting year'
       await assert.rejects(load(invalid), error => error instanceof Response && error.status === 400, invalid);
     }
   } finally {
+    client.close(); await rm(directory, { recursive: true, force: true });
     for (const [key, value] of Object.entries(prior)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
   }
 });

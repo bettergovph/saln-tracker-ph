@@ -18,6 +18,7 @@
     "archive:export": "node --import tsx scripts/export-snapshot.ts",
     "archive:capture-firebase": "node --import tsx scripts/firebase-capture.ts",
     "archive:audit-firebase": "node --import tsx scripts/firebase-audit.ts",
+    "archive:refresh-preview": "node --import tsx scripts/refresh-preview.ts",
     "archive:source-tip-destination": "node --import tsx scripts/source-tip-destination.ts",
     "build:develop": "node --import tsx scripts/develop-preflight.ts && npm run build",
     "archive:verify-release": "node --import tsx scripts/verify-release.ts",

@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { verifyReleaseHttp, rehearseStageOne } from '../scripts/verify-release';
-import { previewProfiles } from '../app/archive/preview-filings.server';
-import saved from '../data/preview/officials-2026-10-18.json';
+import saved from '../data/preview/officials.json';
 
 const [, , base, revision] = process.argv;
 assert.ok(base && revision, 'Usage: node --import tsx cloudflare/verify.ts <origin> <revision>');
@@ -20,7 +19,7 @@ if (new URL(base).protocol === 'https:') {
 const { artifacts } = await rehearseStageOne();
 console.log(await verifyReleaseHttp(base, revision, artifacts));
 
-const profiles = previewProfiles(saved.profiles);
+const { profiles } = saved;
 const pdfs = (await readdir('public/saln', { recursive: true })).filter(file => file.endsWith('.pdf'));
 const get = (path: string, headers = {}) => fetch(new URL(path, base), { headers, redirect: 'error', signal: AbortSignal.timeout(60000) });
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');

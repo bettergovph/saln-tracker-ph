@@ -16,9 +16,8 @@ export type OfficialsData = { profiles: Official[] };
 
 export async function readOfficials(): Promise<OfficialsData | null> {
   if (process.env.ARCHIVE_ENVIRONMENT === 'preview' && process.env.ARCHIVE_ADAPTER === 'local') {
-    const { default: saved } = await import('../../data/preview/officials-2026-10-18.json');
-    const { previewProfiles } = await import('../archive/preview-filings.server');
-    return { profiles: previewProfiles(saved.profiles) };
+    const { default: saved } = await import('../../data/preview/officials.json');
+    return { profiles: structuredClone<Official[]>(saved.profiles) };
   }
   if (process.env.ARCHIVE_ENVIRONMENT === 'staging' && process.env.ARCHIVE_ADAPTER !== 'turso') return null;
   if ((process.env.ARCHIVE_ADAPTER ?? 'turso') !== 'turso' || !process.env.TURSO_DATABASE_URL) return null;

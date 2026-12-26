@@ -1,7 +1,6 @@
 import type { Archive, ArchiveHome, DirectoryResult, PersonRecord } from '../app/archive/types';
 import { searchText } from '../app/archive/directory';
-import { previewProfiles } from '../app/archive/preview-filings.server';
-import saved from '../data/preview/officials-2026-10-18.json';
+import saved from '../data/preview/officials.json';
 import projection from '../.data/saln.generated.json';
 
 const { directory, home, people, matches, search, aliases } = projection as {
@@ -35,5 +34,5 @@ const archive: Archive = {
 
 export async function getArchive() { return archive; }
 export async function readOfficials() {
-  return { profiles: previewProfiles(saved.profiles) };
+  return { profiles: saved.profiles };
 }

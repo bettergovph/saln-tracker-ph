@@ -10,7 +10,7 @@ TODO: confirm. The repository does not show which build command the Cloudflare d
 
 The build performs no migration, import, schema initialization, backup or object upload. A successful build does not establish that its runtime database, storage or private queue is configured.
 
-A PR preview that sets no `ARCHIVE_ADAPTER` is built to show the saved public copy in `data/preview/`. Its reviewed views are empty and Source Tips are unavailable, because no private destination is configured there.
+A PR preview that sets no `ARCHIVE_ADAPTER` is built to show the saved public copy in `data/preview/`, which is only as recent as its [last refresh](../data/preview/README.md). Its reviewed views are empty and Source Tips are unavailable, because no private destination is configured there.
 
 Set runtime values as Worker variables and secrets, and the values the preflight reads as Workers Builds build variables, in the Cloudflare dashboard. Build variables do not configure `process.env` in the running Worker. A passing build cannot prove runtime configuration. Redeploy after changing runtime variables, then run the checks below without exposing their values.
 

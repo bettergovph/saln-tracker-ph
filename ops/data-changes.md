@@ -92,6 +92,6 @@ This one-time step is finished. Production ran it on 25 December 2026, before [P
 
 A new development or staging database gets these tables' data from a copy of the production tables, because the old Firebase collection is outdated (it has 49 profiles; the site has 61). The triggers log inserted rows with an empty note, so fill in the note afterwards.
 
-A database that still holds the old saved copy (`legacy_firestore_captures`) but has empty tables can fill them from it, with that older data. Run `npm run archive:migrate`, then `data/changes/0001-copy.sql`, then `data/changes/0001-check.sql`; `differences` must be 0. For a local database: `sqlite3 .data/archive.db < data/changes/0001-copy.sql`.
+A **local** database that still holds the old saved copy (`legacy_firestore_captures`) but has empty tables can fill them from it, with that older data. Run `npm run archive:migrate`, then `sqlite3 .data/archive.db < data/changes/0001-copy.sql`, then `sqlite3 .data/archive.db < data/changes/0001-check.sql`; `differences` must be 0. For a staging database, follow [develop.md](develop.md#deliberate-staging-preparation) instead.
 
 Without migration `0008`, the default pages fail with "no such table: official". With the migration but empty tables, they show the Reviewed Archive.
