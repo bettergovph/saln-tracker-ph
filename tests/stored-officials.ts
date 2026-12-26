@@ -1,8 +1,18 @@
+import { createHash } from 'node:crypto';
+import type { Client } from '@libsql/client';
+import { canonicalJson } from '../app/db/canonical';
 import type { ArchiveDatabase } from '../app/db/client.server';
-import type { LegacyProfile, LegacyRecord } from '../app/db/legacy.server';
+import type { Official, SalnEntry } from '../app/db/officials.server';
 import { asset, liability, official, position, saln } from '../app/db/schema';
 
-type StoredProfile = Partial<Omit<LegacyProfile, 'saln_records'>> & { id: string; name: string; saln_records?: (Partial<LegacyRecord> & { year: number })[] };
+type StoredProfile = Partial<Omit<Official, 'saln_records'>> & { id: string; name: string; saln_records?: (Partial<SalnEntry> & { year: number })[] };
+
+/** Save one capture where data/changes/0001-copy.sql reads it. No current code creates this table. */
+export async function storeCapture(client: Client, documents: unknown[], capturedAt: string) {
+  await client.execute('CREATE TABLE IF NOT EXISTS legacy_firestore_captures (data_sha256 TEXT PRIMARY KEY, captured_at TEXT, documents_json TEXT)');
+  const json = canonicalJson(documents);
+  await client.execute({ sql: 'INSERT INTO legacy_firestore_captures VALUES (?, ?, ?)', args: [createHash('sha256').update(json).digest('hex'), capturedAt, json] });
+}
 
 /** Store profiles in the migrated tables the way the site reads them back. */
 export async function storeOfficials(db: ArchiveDatabase, profiles: StoredProfile[]) {

@@ -1,22 +1,22 @@
-import type { LegacyProfile } from '../db/legacy.server';
+import type { Official } from '../db/officials.server';
 import { searchText } from './directory';
 
-export const legacyBranchNames = new Map([
+export const officialBranchNames = new Map([
   ['EXECUTIVE', 'Executive Branch'],
   ['LEGISLATIVE', 'Legislative Branch'],
   ['CONSTITUTIONAL_COMMISSION', 'Constitutional Commissions'],
   ['JUDICIARY', 'Judiciary'],
 ]);
 
-export const legacyStatusNames = new Map([
+export const officialStatusNames = new Map([
   ['active', 'Current officials'],
   ['inactive', 'Former officials'],
 ]);
 
-export type LegacyDirectoryFilters = { q: string; branch: string; status: string; year: string };
+export type OfficialsDirectoryFilters = { q: string; branch: string; status: string; year: string };
 
 type Option = { value: string; label: string };
-export type LegacyDirectoryOptions = Record<'branch' | 'status' | 'year', Option[]>;
+export type OfficialsDirectoryOptions = Record<'branch' | 'status' | 'year', Option[]>;
 
 const reportingYear = /^(?!0000)\d{4}$/;
 
@@ -25,7 +25,7 @@ function recordedValue(value: string | null) {
   return !value || value.startsWith('~') ? `~${value ?? ''}` : value;
 }
 
-export function legacyDirectoryFilters(params: URLSearchParams): LegacyDirectoryFilters {
+export function officialsDirectoryFilters(params: URLSearchParams): OfficialsDirectoryFilters {
   const keys = ['q', 'branch', 'status', 'year'] as const;
   const q = (params.get('q') ?? '').trim();
   const branch = params.get('branch') ?? '';
@@ -37,17 +37,17 @@ export function legacyDirectoryFilters(params: URLSearchParams): LegacyDirectory
   return { q, branch, status, year };
 }
 
-export function hasLegacyFilters(filters: LegacyDirectoryFilters) {
+export function hasOfficialsFilters(filters: OfficialsDirectoryFilters) {
   return Boolean(filters.q || filters.branch || filters.status || filters.year);
 }
 
-export function legacyDirectoryOptions(profiles: LegacyProfile[]): LegacyDirectoryOptions {
+export function officialsDirectoryOptions(profiles: Official[]): OfficialsDirectoryOptions {
   const branch = new Map<string, string>();
   const status = new Map<string, string>();
   const years = new Set<number>();
   for (const profile of profiles) {
-    branch.set(recordedValue(profile.agency), legacyBranchNames.get(profile.agency ?? '') ?? (profile.agency || 'Agency not recorded'));
-    status.set(recordedValue(profile.status), legacyStatusNames.get(profile.status ?? '') ?? (profile.status ? `Recorded status ${profile.status}` : 'Status not recorded'));
+    branch.set(recordedValue(profile.agency), officialBranchNames.get(profile.agency ?? '') ?? (profile.agency || 'Agency not recorded'));
+    status.set(recordedValue(profile.status), officialStatusNames.get(profile.status ?? '') ?? (profile.status ? `Recorded status ${profile.status}` : 'Status not recorded'));
     for (const entry of profile.saln_records) {
       if (reportingYear.test(String(entry.year))) years.add(entry.year);
     }
@@ -62,7 +62,7 @@ export function legacyDirectoryOptions(profiles: LegacyProfile[]): LegacyDirecto
   };
 }
 
-export function filterLegacyProfiles(profiles: LegacyProfile[], filters: LegacyDirectoryFilters) {
+export function filterOfficials(profiles: Official[], filters: OfficialsDirectoryFilters) {
   const query = searchText(filters.q);
   return profiles.filter(profile => (
     (!filters.branch || recordedValue(profile.agency) === filters.branch)

@@ -4,10 +4,10 @@ import test from 'node:test';
 import { createElement as h, type ComponentType } from 'react';
 import { renderToPipeableStream } from 'react-dom/server';
 import { StaticRouterProvider, createStaticHandler, createStaticRouter } from 'react-router';
-import baseline from './fixtures/legacy-public-2026-10-18.json';
+import baseline from './fixtures/officials-2026-10-18.json';
 import Home, { headers, loader as home } from '../app/routes/home';
 import { headers as peopleHeaders, loader as people } from '../app/routes/people';
-import { headers as officialHeaders, loader as official } from '../app/routes/official.$slug';
+import Profile, { headers as officialHeaders, loader as official, meta as officialMeta } from '../app/routes/official.$slug';
 import { keep } from '../app/page-data';
 import { routeArgs } from './route-args';
 
@@ -54,6 +54,21 @@ test('a direct visit to Home sends the header and a skeleton before its records,
   assert.ok(late.includes((net_worth as number).toLocaleString('en-US', { minimumFractionDigits: 2 })), 'the exact baseline amount');
 });
 
+test('Home and a profile still open for a visitor who was browsing during the rename from `legacy`', async () => {
+  Object.assign(process.env, preview);
+  const [{ id, name }] = baseline.profiles;
+  const records = await (await home(args('/', {}))).data.records;
+  const { data: profile } = await official(routeArgs({ request: new Request(`http://localhost/official/${id}`), params: { slug: id }, context: {} }, '/official/:slug'));
+  assert.ok(records.legacy && profile.legacy);
+  assert.equal(records.legacy, records.officials, 'an open page reads `legacy` from new data');
+  assert.equal(profile.legacy, profile.official);
+  // New code, data the browser kept from before.
+  const cached = { legacy: profile.legacy } as unknown as typeof profile;
+  assert.ok((await streamed(Home as never, { query: '', records: { legacy: records.legacy, options: records.options } }, () => {})).early.includes(name));
+  assert.ok((await streamed(Profile as never, cached, () => {})).early.includes(name));
+  assert.ok(officialMeta({ data: cached, location: { search: '' } as never, error: undefined }).some(tag => 'title' in tag && tag.title === `${name} | SALN Tracker PH`));
+});
+
 test('a read that fails after the page started offers a retry and shows no error details', async () => {
   const failing = Promise.reject(new Error('database unavailable'));
   failing.catch(() => {});
@@ -71,7 +86,7 @@ test('only direct visits to Home and the directory stream', async () => {
     assert.ok(!(records instanceof Promise), request.join(' '));
   }
   const complete = (await home(args('/'))).data;
-  assert.equal((complete.records as { legacy: { profiles: unknown[] } }).legacy.profiles.length, baseline.profiles.length + 1);
+  assert.equal((complete.records as { officials: { profiles: unknown[] } }).officials.profiles.length, baseline.profiles.length + 1);
   assert.ok((await people(args('/people?view=reviewed', document))).data.directory instanceof Promise);
   for (const request of [['/people?view=reviewed'], ['/people?view=reviewed', { 'Sec-Fetch-Dest': 'empty' }]] as [string, HeadersInit?][]) {
     assert.equal(((await people(args(...request))).data.directory as { total: number }).total, 0, request.join(' '));

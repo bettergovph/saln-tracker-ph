@@ -1,8 +1,8 @@
-import type { LegacyProfile } from '../db/legacy.server';
+import type { Official } from '../db/officials.server';
 import filings from './redacted-filings.json';
 
 // The saved preview predates these documents. Never change the snapshot or a database read.
-export function previewProfiles(saved: LegacyProfile[]) {
+export function previewProfiles(saved: Official[]) {
   const profiles = structuredClone(saved);
   for (const filing of filings) {
     let profile = profiles.find(item => item.id === filing.profileId);

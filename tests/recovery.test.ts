@@ -11,7 +11,7 @@ import { importReviewedPerson } from '../app/db/people.server';
 import { exportPublicSnapshot } from '../app/archive/snapshot.server';
 import { migrateArchive } from '../scripts/migrate';
 
-test('legacy recovery can proceed while future Source Document publication is pending, with the exact accepted snapshot', async () => {
+test('recovery can proceed while future Source Document publication is pending, with the exact accepted snapshot', async () => {
   const plan = JSON.parse(await readFile(new URL('../data/release/stage-one.json', import.meta.url), 'utf8'));
   assert.ok(plan.publicationReviewPending.length > 0);
   assert.equal(plan.expected.counts.sourceDocuments, 0);

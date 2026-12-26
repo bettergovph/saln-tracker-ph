@@ -34,7 +34,7 @@ export async function exportDatabaseDocuments(reader: Pick<InstanceType<typeof v
   const time = Date.parse(readTime);
   if (!Number.isFinite(time) || new Date(time).toISOString() !== readTime) throw new Error("Export readTime must be a UTC ISO timestamp");
   const timestamp = { seconds: Math.floor(time / 1000), nanos: time % 1000 * 1_000_000 };
-  // ponytail: the small legacy database fits in memory; stream indexed artifacts if it grows beyond process memory.
+  // ponytail: the small Firebase database fits in memory; stream indexed artifacts if it grows beyond process memory.
   const documents: { name: string; [key: string]: unknown }[] = [], collections: string[] = [];
   const seen = new Set<string>();
   async function visit(parent: string) {
@@ -67,9 +67,9 @@ export async function exportDatabaseDocuments(reader: Pick<InstanceType<typeof v
   return { format: "firestore-document-tree/v1", databaseRoot, readTime, collections: collections.sort(), documents };
 }
 
-export async function captureLegacy(scope: "database_document_tree" | "public_reader") {
+export async function captureFirebase(scope: "database_document_tree" | "public_reader") {
   const startedAt = new Date().toISOString();
-  const directory = join(".data", "legacy-audit", startedAt.replaceAll(":", "-"));
+  const directory = join(".data", "firebase-audit", startedAt.replaceAll(":", "-"));
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const rawFiles: { file: string; sha256: string; byteSize: number; format: string }[] = [];
   async function preserve(file: string, format: string, value: unknown) {
@@ -89,7 +89,7 @@ export async function captureLegacy(scope: "database_document_tree" | "public_re
       await preserve("database-documents.json", result.format, result);
     } finally { await client.close(); }
   } else {
-    const { db } = await import("./legacy-firebase");
+    const { db } = await import("./firebase-client");
     const reads: string[] = [];
     try {
       for (const index of [1, 2]) {
@@ -105,7 +105,7 @@ export async function captureLegacy(scope: "database_document_tree" | "public_re
         await preserve(`officials-read-${index}.typed.json`, "typed-firestore-documents/v1", { documents: docs });
         documentCount = snapshot.size;
       }
-      if (reads[0] !== reads[1]) throw new Error("Legacy collection changed between server reads; capture is incomplete");
+      if (reads[0] !== reads[1]) throw new Error("Firestore collection changed between server reads; capture is incomplete");
       dataSha256 = reads[0];
     } finally { await terminate(db); }
   }
@@ -119,7 +119,7 @@ export async function captureLegacy(scope: "database_document_tree" | "public_re
 export async function readCapture(directory: string) {
   const capture = JSON.parse(await readFile(join(directory, "capture.json"), "utf8"));
   if (capture.format !== "legacy-capture/v1" || capture.projectId !== projectId || capture.database !== "(default)" || capture.writesPerformed !== false ||
-      !["database_document_tree", "public_reader"].includes(capture.scope) || !Array.isArray(capture.rawFiles) || !capture.rawFiles.length) throw new Error("Unsupported legacy capture");
+      !["database_document_tree", "public_reader"].includes(capture.scope) || !Array.isArray(capture.rawFiles) || !capture.rawFiles.length) throw new Error("Unsupported Firebase capture");
   const validDate = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
   if (!validDate(capture.startedAt) || !validDate(capture.finishedAt) || !Number.isInteger(capture.documentCount) || capture.documentCount < 0 || !/^[a-f0-9]{64}$/.test(capture.dataSha256) ||
       capture.completeDatabaseDocumentTree !== (capture.scope === "database_document_tree") || (capture.scope === "database_document_tree" ? !validDate(capture.readTime) : capture.readTime !== null)) throw new Error("Invalid capture provenance");
@@ -137,9 +137,9 @@ export async function readCapture(directory: string) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const scope = choice(process.argv[2] ?? "database_document_tree", ["database_document_tree", "public_reader"], "capture scope");
-  if (process.argv.length > 3) throw new Error("Usage: archive:capture-legacy -- [database_document_tree|public_reader]");
-  captureLegacy(scope).then(result => console.log(JSON.stringify(result))).catch(() => {
-    console.error("Legacy capture failed. No complete capture was published. Database-wide export requires ADC with Firestore read access; public_reader explicitly captures only the legacy collection.");
+  if (process.argv.length > 3) throw new Error("Usage: archive:capture-firebase -- [database_document_tree|public_reader]");
+  captureFirebase(scope).then(result => console.log(JSON.stringify(result))).catch(() => {
+    console.error("Firebase capture failed. No complete capture was published. Database-wide export requires ADC with Firestore read access; public_reader explicitly captures only the application collection.");
     process.exitCode = 1;
   });
 }

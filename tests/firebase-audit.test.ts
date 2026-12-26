@@ -7,8 +7,8 @@ import { Bytes, GeoPoint, Timestamp } from "firebase/firestore";
 import { v1 } from "firebase-admin/firestore";
 import { canonicalJson } from "../app/db/canonical";
 import type { ReviewedIdentities } from "../app/db/identity-validation";
-import { buildLegacyAudit, captureDocuments, inventoryPdfs } from "../scripts/legacy-audit";
-import { exportDatabaseDocuments, readCapture, sha256, typedFirestoreValue } from "../scripts/legacy-capture";
+import { buildFirebaseAudit, captureDocuments, inventoryPdfs } from "../scripts/firebase-audit";
+import { exportDatabaseDocuments, readCapture, sha256, typedFirestoreValue } from "../scripts/firebase-capture";
 
 const root = "projects/saln-tracker-ph/databases/(default)/documents";
 const readTime = "2026-10-01T19:00:00.000Z";
@@ -65,7 +65,7 @@ test("SDK typed capture retains precise timestamps, bytes and non-finite values"
   assert.throws(() => typedFirestoreValue(new Date()), /Unsupported/);
 });
 
-test("audit keeps legacy dates, statuses, amounts, contacts and Source Tips outside public fields", async () => {
+test("audit keeps saved dates, statuses, amounts, contacts and Source Tips outside public fields", async () => {
   const directory = await mkdtemp(join(tmpdir(), "saln-audit-test-"));
   try {
     await mkdir(join(directory, "saln"));
@@ -81,7 +81,7 @@ test("audit keeps legacy dates, statuses, amounts, contacts and Source Tips outs
       { path: "officials/unmapped", data: { name: privateCanary, saln_records: {} } },
       { path: "source_tips/private", data: { contact: privateCanary, saln_records: [{ year: 2025, source_url: privateCanary }] } },
     ];
-    const report = await buildLegacyAudit(documents, directory, identities);
+    const report = await buildFirebaseAudit(documents, directory, identities);
     assert.equal(report.counts.legacyEntries, 4);
     assert.equal(report.counts.reviewQueueEntries, 4);
     assert.equal(report.counts.identityDocumentReviewQueue, 1);
@@ -97,7 +97,7 @@ test("audit keeps legacy dates, statuses, amounts, contacts and Source Tips outs
     assert.ok(!json.includes(privateCanary));
     const data = { people: [{ id: "stable-person" }], filings: [{ id: "reviewed-filing", personId: "stable-person" }], sourceDocuments: [{ id: "reviewed-document", filingId: "reviewed-filing", sha256: sha256(bytes), byteSize: bytes.length, mediaType: "application/pdf" }] };
     const snapshot = { schemaVersion: 1, data, version: sha256(JSON.stringify({ schemaVersion: 1, data })) };
-    const reviewed = await buildLegacyAudit(documents, directory, identities, snapshot);
+    const reviewed = await buildFirebaseAudit(documents, directory, identities, snapshot);
     assert.equal(reviewed.counts.acquiredSourceDocumentEntries, 1);
     assert.equal(reviewed.counts.reviewQueueEntries, 3);
     assert.deepEqual(reviewed.entries.find(row => row.classification === "acquired_source_document")?.sourceDocumentIds, ["reviewed-document"]);
@@ -105,13 +105,13 @@ test("audit keeps legacy dates, statuses, amounts, contacts and Source Tips outs
     assert.ok(!JSON.stringify(reviewed).includes(privateCanary));
     for (const host of ['saln.bettergov.ph', 'saln-tracker-ph.netlify.app']) {
       for (const [origin, acquired] of [[`https://${host}:8443`, false], [`http://${host}:8080`, false], [`https://${host}:443`, true], [`http://${host}:80`, true]] as const) {
-        const report = await buildLegacyAudit([{ path: 'officials/profile', data: { saln_records: [{ source_url: `${origin}/saln/test.pdf` }] } }], directory, identities, snapshot);
+        const report = await buildFirebaseAudit([{ path: 'officials/profile', data: { saln_records: [{ source_url: `${origin}/saln/test.pdf` }] } }], directory, identities, snapshot);
         assert.equal(report.counts.acquiredSourceDocumentEntries, acquired ? 1 : 0);
         assert.equal(report.entries[0].repositoryPdfPath, acquired ? '/saln/test.pdf' : null);
       }
     }
-    await assert.rejects(buildLegacyAudit(documents, directory, identities, { ...snapshot, version: "a".repeat(64) }), /integrity/);
-    assert.deepEqual(await buildLegacyAudit(documents, directory, identities, snapshot), reviewed);
+    await assert.rejects(buildFirebaseAudit(documents, directory, identities, { ...snapshot, version: "a".repeat(64) }), /integrity/);
+    assert.deepEqual(await buildFirebaseAudit(documents, directory, identities, snapshot), reviewed);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
@@ -139,7 +139,7 @@ test("private capture checksums, counts and provenance are checked before audit 
     assert.ok(result.documents.some(row => row.path === 'officials/missing-parent/nested/child'));
     assert.deepEqual(result.documents.find(row => row.path === 'officials/empty')?.data, {});
     await mkdir(join(directory, 'public/saln'), { recursive: true });
-    const audit = await buildLegacyAudit(result.documents, join(directory, 'public'), identities);
+    const audit = await buildFirebaseAudit(result.documents, join(directory, 'public'), identities);
     assert.equal(audit.counts.legacyPeople, 2); assert.equal(audit.documentReviewQueue.length, 1);
     assert.equal(result.acquisition.completeDatabaseDocumentTree, true);
     assert.ok(!JSON.stringify(result.acquisition).includes(privateCanary));
@@ -153,7 +153,25 @@ test("private capture checksums, counts and provenance are checked before audit 
   } finally { await sdk.close(); await rm(directory, { recursive: true, force: true }); }
 });
 
-test("dated committed audit covers every repository PDF and keeps all unsupported legacy entries in review", async () => {
+test("a public_reader capture decodes its two matching reads and rejects a damaged one", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "saln-capture-test-"));
+  try {
+    const documents = [{ id: "profile", path: "officials/profile", data: typedFirestoreValue({ name: "Test O'Name", saln_records: { original: "retained" } }) }];
+    const rawFiles = [];
+    for (const index of [1, 2]) for (const kind of ["typed", "sdk"]) {
+      const file = `officials-read-${index}.${kind}.json`, body = JSON.stringify(kind === "typed" ? { documents } : {});
+      await writeFile(join(directory, file), body);
+      rawFiles.push({ file, sha256: sha256(body), byteSize: Buffer.byteLength(body) });
+    }
+    await writeFile(join(directory, "capture.json"), JSON.stringify({ format: "legacy-capture/v1", projectId: "saln-tracker-ph", database: "(default)", writesPerformed: false, scope: "public_reader", completeDatabaseDocumentTree: false,
+      startedAt: readTime, finishedAt: readTime, readTime: null, documentCount: 1, dataSha256: sha256(canonicalJson(documents)), rawFiles }));
+    assert.deepEqual((await captureDocuments(directory)).documents, [{ path: "officials/profile", data: { name: "Test O'Name", saln_records: { original: "retained" } } }]);
+    await writeFile(join(directory, "officials-read-1.typed.json"), JSON.stringify({ documents }) + " ");
+    await assert.rejects(captureDocuments(directory), /integrity/);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test("dated committed audit covers every repository PDF and keeps all unsupported SALN Entries in review", async () => {
   const report = JSON.parse(await readFile(new URL("../data/audits/legacy-2026-10-02/audit.json", import.meta.url), "utf8"));
   const { version, ...content } = report;
   assert.equal(version, sha256(canonicalJson(content)));

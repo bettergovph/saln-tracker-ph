@@ -15,7 +15,7 @@ import { PersonProfile } from "../app/components/PersonProfile";
 import { connectArchive } from "../app/db/client.server";
 import type { ReviewedFiling } from "../app/db/filing-validation";
 import { importReviewedFiling } from "../app/db/filings.server";
-import { legacyDocumentPath, type ReviewedIdentities } from "../app/db/identity-validation";
+import { documentPath, type ReviewedIdentities } from "../app/db/identity-validation";
 import { applyReviewedManifest, validateReviewedManifest, type ReviewedManifest } from "../app/db/manifests.server";
 import { createDbArchive, importReviewedPerson } from "../app/db/people.server";
 import * as schema from "../app/db/schema";
@@ -37,7 +37,7 @@ function manifest(id: string, payload: Partial<ReviewedIdentities>): ReviewedMan
   return { id, version: 1, kind: "identities", payload: { review, legacyPeople: [], matches: [], documents: [], ...payload } };
 }
 const match = (fromPersonId: string, toPersonId: string) => ({ id: `match-${fromPersonId}-${toPersonId}`, fromPersonId, toPersonId, reason: "Synthetic reviewed identity match.", citations: [citation] });
-const legacy = (id: string, slugs: string[] = [], identifiers: string[] = []) => ({ person: person(id).person, slugs, identifiers, sourceUrl: `https://example.org/official/${id}` });
+const listed = (id: string, slugs: string[] = [], identifiers: string[] = []) => ({ person: person(id).person, slugs, identifiers, sourceUrl: `https://example.org/official/${id}` });
 async function setup() {
   const directory = await mkdtemp(join(tmpdir(), "saln-identity-test-"));
   const url = `file:${join(directory, "archive.db")}`;
@@ -69,7 +69,7 @@ test("reviewed merge chains retain source rows, dates, correction history, docum
     await applyReviewedManifest(state.db, correction);
     const originalPeople = await state.db.select().from(schema.people), originalTenures = await state.db.select().from(schema.tenures);
     const originalFilings = await state.db.select().from(schema.filings), originalDocuments = await state.db.select().from(schema.sourceDocuments);
-    const first = manifest("a-to-b", { legacyPeople: [legacy("a", ["old-a"], ["former-a"])], matches: [match("a", "b")], documents: [{ path: "/saln/test/a.pdf", sourceDocumentId: "document-a", sha256 }] });
+    const first = manifest("a-to-b", { legacyPeople: [listed("a", ["old-a"], ["former-a"])], matches: [match("a", "b")], documents: [{ path: "/saln/test/a.pdf", sourceDocumentId: "document-a", sha256 }] });
     const second = manifest("b-to-c", { matches: [match("b", "c")] });
     await applyReviewedManifest(state.db, first);
     await applyReviewedManifest(state.db, second);
@@ -84,12 +84,12 @@ test("reviewed merge chains retain source rows, dates, correction history, docum
     assert.equal(record.filings[0].reportingDate.precision, "year");
     assert.equal(record.editorialCorrections?.[0].target.id, "a");
     assert.equal((await state.archive.findSourceDocument(sha256))?.id, "document-a");
-    assert.equal((await state.archive.findLegacyDocument("/saln/test/a.pdf"))?.sha256, sha256);
+    assert.equal((await state.archive.findDocumentByPath("/saln/test/a.pdf"))?.sha256, sha256);
     Object.assign(process.env, env);
-    const { loader: legacyLoader } = await import("../app/routes/saln.$");
-    const legacyRequest = (path: string) => legacyLoader(routeArgs({ request: new Request(`http://localhost${path}`), params: { "*": "test/a.pdf" }, context: {} }, '/saln/*'));
-    await assert.rejects(legacyRequest("/saln/test/a.pdf?download=1"), error => error instanceof Response && error.status === 301 && error.headers.get("Location") === `/documents/${sha256}?download=1`);
-    await assert.rejects(legacyRequest("/saln/unknown.pdf"), error => error instanceof Response && error.status === 404);
+    const { loader: salnLoader } = await import("../app/routes/saln.$");
+    const salnRequest = (path: string) => salnLoader(routeArgs({ request: new Request(`http://localhost${path}`), params: { "*": "test/a.pdf" }, context: {} }, '/saln/*'));
+    await assert.rejects(salnRequest("/saln/test/a.pdf?download=1"), error => error instanceof Response && error.status === 301 && error.headers.get("Location") === `/documents/${sha256}?download=1`);
+    await assert.rejects(salnRequest("/saln/unknown.pdf"), error => error instanceof Response && error.status === 404);
     const { loader: documentLoader } = await import("../app/routes/documents.$sha256");
     const response = await documentLoader(routeArgs({ request: new Request(`http://localhost/documents/${sha256}?download=1`), params: { sha256 }, context: {} }, '/documents/:sha256'));
     assert.match(response.headers.get("Content-Disposition")!, /^attachment;/);
@@ -117,7 +117,7 @@ test("reviewed merge chains retain source rows, dates, correction history, docum
     assert.match(html, /href="https:\/\/example.org\/identity"/);
     // Losing the sole eligible Tenure also closes the former document URL and snapshot mappings.
     await state.db.update(schema.tenures).set({ verificationStatus: "unverified" }).where(eq(schema.tenures.personId, "a"));
-    assert.equal(await state.archive.findLegacyDocument("/saln/test/a.pdf"), null);
+    assert.equal(await state.archive.findDocumentByPath("/saln/test/a.pdf"), null);
     assert.ok(Object.values((await exportPublicSnapshot(state.db)).snapshot.data).every(rows => rows.length === 0));
   } finally {
     await closeArchive(); await state.close();
@@ -134,12 +134,12 @@ test("loop, missing target, alias collisions and citation changes roll back the 
     await assert.rejects(applyReviewedManifest(state.db, manifest("loop", { matches: [match("b", "a")] })), /loop/);
     await assert.rejects(applyReviewedManifest(state.db, manifest("second-target", { matches: [match("a", "c")] })), /merge target/);
     await assert.rejects(applyReviewedManifest(state.db, manifest("unknown", { matches: [match("b", "absent")] })), /existing People/);
-    await assert.rejects(applyReviewedManifest(state.db, manifest("collision", { legacyPeople: [legacy("new", ["profile-c"])] })), /collision/);
+    await assert.rejects(applyReviewedManifest(state.db, manifest("collision", { legacyPeople: [listed("new", ["profile-c"])] })), /collision/);
     assert.equal(await state.archive.findPersonBySlug("new"), null);
-    await assert.rejects(applyReviewedManifest(state.db, manifest("cross-kind", { legacyPeople: [legacy("new1", ["same-key"]), legacy("new2", [], ["same-key"])] })), /collision/);
+    await assert.rejects(applyReviewedManifest(state.db, manifest("cross-kind", { legacyPeople: [listed("new1", ["same-key"]), listed("new2", [], ["same-key"])] })), /collision/);
     const changed = { ...match("b", "c"), citations: [{ ...citation, publisher: "Changed publisher" }] };
     await assert.rejects(applyReviewedManifest(state.db, manifest("changed-citation", { matches: [changed] })), /immutable metadata/);
-    await applyReviewedManifest(state.db, manifest("reserve", { legacyPeople: [legacy("c", ["reserved-key"])] }));
+    await applyReviewedManifest(state.db, manifest("reserve", { legacyPeople: [listed("c", ["reserved-key"])] }));
     const newPerson = person("other"); newPerson.person.slug = "reserved-key";
     await assert.rejects(importReviewedPerson(state.db, newPerson), /collision/);
     const idCollision = person("profile-c");
@@ -148,16 +148,16 @@ test("loop, missing target, alias collisions and citation changes roll back the 
   } finally { await state.close(); }
 });
 
-test("identity manifests reject unsupported matches and unsafe legacy PDF paths", () => {
-  for (const path of ["/other/a.pdf", "/saln/../a.pdf", "/saln/%2e%2e/a.pdf", "/saln/%252e%252e/a.pdf", "/saln//a.pdf", "/saln/a.pdf?download=1", "/saln/a%00.pdf", "/saln/a\\b.pdf", "/saln/a.jpg", "/saln/%zz.pdf"]) assert.throws(() => legacyDocumentPath(path));
-  assert.equal(legacyDocumentPath("/saln/test/a%20b.pdf"), "/saln/test/a%20b.pdf");
+test("identity manifests reject unsupported matches and unsafe original PDF paths", () => {
+  for (const path of ["/other/a.pdf", "/saln/../a.pdf", "/saln/%2e%2e/a.pdf", "/saln/%252e%252e/a.pdf", "/saln//a.pdf", "/saln/a.pdf?download=1", "/saln/a%00.pdf", "/saln/a\\b.pdf", "/saln/a.jpg", "/saln/%zz.pdf"]) assert.throws(() => documentPath(path));
+  assert.equal(documentPath("/saln/test/a%20b.pdf"), "/saln/test/a%20b.pdf");
   assert.throws(() => validateReviewedManifest(manifest("self", { matches: [match("a", "a")] })), /itself/);
   assert.throws(() => validateReviewedManifest(manifest("unsupported", { matches: [{ ...match("a", "b"), citations: [{ ...citation, supports: ["person"] }] }] })), /identity evidence/);
   assert.throws(() => validateReviewedManifest(manifest("empty", {})), /empty/);
-  assert.throws(() => validateReviewedManifest({ ...manifest("private", {}), payload: { review, legacyPeople: [{ ...legacy("a"), contact: "must not publish" }], matches: [], documents: [] } }), /not supported/);
+  assert.throws(() => validateReviewedManifest({ ...manifest("private", {}), payload: { review, legacyPeople: [{ ...listed("a"), contact: "must not publish" }], matches: [], documents: [] } }), /not supported/);
 });
 
-test("dated legacy identity manifest retains every reviewed key while publishing only the two evidenced survivors", async () => {
+test("dated identities manifest retains every reviewed key while publishing only the two evidenced survivors", async () => {
   const state = await setup();
   const previous = { ARCHIVE_ADAPTER: process.env.ARCHIVE_ADAPTER, TURSO_DATABASE_URL: process.env.TURSO_DATABASE_URL };
   try {
@@ -186,9 +186,9 @@ test("dated legacy identity manifest retains every reviewed key while publishing
     assert.equal((await applyReviewedManifest(state.db, input)).status, "unchanged");
     Object.assign(process.env, { ARCHIVE_ADAPTER: "turso", TURSO_DATABASE_URL: state.url });
     const { loader } = await import("../app/routes/official.$slug");
-    const load = (slug: string) => loader(routeArgs({ request: new Request(`http://localhost/official/${slug}?source=legacy`), params: { slug }, context: {} }, '/official/:slug'));
-    await assert.rejects(load("ferdinand-bongbong-romualdez-marcos-jr"), error => error instanceof Response && error.status === 301 && error.headers.get("Location") === "/official/ferdinand-marcos-jr?source=legacy");
-    await assert.rejects(load("sen-006"), error => error instanceof Response && error.status === 301 && error.headers.get("Location") === "/official/risa-hontiveros?source=legacy");
+    const load = (slug: string) => loader(routeArgs({ request: new Request(`http://localhost/official/${slug}?source=bookmark`), params: { slug }, context: {} }, '/official/:slug'));
+    await assert.rejects(load("ferdinand-bongbong-romualdez-marcos-jr"), error => error instanceof Response && error.status === 301 && error.headers.get("Location") === "/official/ferdinand-marcos-jr?source=bookmark");
+    await assert.rejects(load("sen-006"), error => error instanceof Response && error.status === 301 && error.headers.get("Location") === "/official/risa-hontiveros?source=bookmark");
     assert.equal((await load("risa-hontiveros")).data.person?.person.id, "person-risa-hontiveros"); // No self-redirect.
     assert.equal((await load("aimee-ferolino-ampoloquio")).data.person?.person.eligibility, "unverified");
   } finally {

@@ -1,10 +1,10 @@
 import type { Route } from './+types/home';
 import { Header } from '../components/layout/Header';
-import { getArchive, readLegacyRecords } from '../archive/archive.server';
+import { getArchive, readOfficials } from '../archive/archive.server';
 import { ArchiveHome } from '../components/ArchiveHome';
-import { LegacyDirectory } from '../components/LegacyRecords';
+import { OfficialsDirectory } from '../components/Officials';
 import { redirect } from 'react-router';
-import { filterLegacyProfiles, hasLegacyFilters, legacyDirectoryFilters, legacyDirectoryOptions } from '../archive/legacy-directory';
+import { filterOfficials, hasOfficialsFilters, officialsDirectoryFilters, officialsDirectoryOptions } from '../archive/officials-directory';
 import { pageMeta } from '../page-meta';
 import { Streamed } from '../components/Loading';
 import { directVisit, keep, stream } from '../page-data';
@@ -15,21 +15,22 @@ export function meta({ data, location, error }: Pick<Route.MetaArgs, 'data' | 'l
   const query = data?.query;
   const title = query ? `Find ${query} | SALN Tracker PH` : 'SALN Tracker PH | Declared assets and net worth';
   const description = 'Explore public officials and their declared assets, liabilities and net worth. Browse SALN entries and sources by year.';
-  if (query || (data?.filters && hasLegacyFilters(data.filters))) return [...pageMeta(title, description), { name: 'robots', content: 'noindex,follow' }];
+  if (query || (data?.filters && hasOfficialsFilters(data.filters))) return [...pageMeta(title, description), { name: 'robots', content: 'noindex,follow' }];
   return pageMeta(title, description, data && !error ? { path: '/', search: location.search } : undefined);
 }
 export async function loader({ request }: Route.LoaderArgs) {
   const params = new URL(request.url).searchParams, view = params.get('view');
-  const filters = legacyDirectoryFilters(params);
+  const filters = officialsDirectoryFilters(params);
   const query = filters.q;
   if (params.getAll('view').length > 1 || (view !== null && view !== 'reviewed')) throw new Response('Invalid search', { status: 400 });
   const read = async () => {
     if (view !== 'reviewed') {
-      const legacy = await readLegacyRecords();
-      if (legacy) return {
-        legacy: { ...legacy, profiles: filterLegacyProfiles(legacy.profiles, filters) },
-        options: legacyDirectoryOptions(legacy.profiles),
-      };
+      const all = await readOfficials();
+      if (all) {
+        const officials = { profiles: filterOfficials(all.profiles, filters) };
+        // Until #118 closes: pages open or cached during the rename's deploy still use `legacy`.
+        return { officials, legacy: officials, options: officialsDirectoryOptions(all.profiles) };
+      }
     }
     if (query || filters.year) {
       const search = new URLSearchParams();
@@ -42,13 +43,16 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
   // A search may redirect, so only the plain page streams.
   const records = read();
-  return keep(request, { query, filters, records: directVisit(request) && !hasLegacyFilters(filters) && view !== 'reviewed' ? stream(records) : await records });
+  return keep(request, { query, filters, records: directVisit(request) && !hasOfficialsFilters(filters) && view !== 'reviewed' ? stream(records) : await records });
 }
 export default function Home({ loaderData }: Route.ComponentProps) {
   return <>
     <Header />
     <Streamed records={loaderData.records} hero>
-      {records => records.legacy ? <LegacyDirectory data={records.legacy} query={loaderData.query} filters={loaderData.filters} options={records.options} /> : <ArchiveHome data={records.archive} />}
+      {records => {
+        const officials = records.officials ?? records.legacy;
+        return officials ? <OfficialsDirectory data={officials} query={loaderData.query} filters={loaderData.filters} options={records.options} /> : records.archive && <ArchiveHome data={records.archive} />;
+      }}
     </Streamed>
   </>;
 }

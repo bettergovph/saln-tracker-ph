@@ -1,7 +1,7 @@
 import { createLocalArchive } from "./local";
 import type { Archive } from "./types";
 
-export { readLegacyRecords } from "../db/legacy.server";
+export { readOfficials } from "../db/officials.server";
 
 const localArchive = createLocalArchive();
 let databaseArchive: Promise<Archive> | undefined;

@@ -1,6 +1,6 @@
 import { routeArgs } from './route-args';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -8,22 +8,21 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router';
 import { closeArchive } from '../app/archive/archive.server';
-import { canonicalJson } from '../app/db/canonical';
 import { connectArchive } from '../app/db/client.server';
-import type { LegacyProfile, LegacyRecord } from '../app/db/legacy.server';
+import type { Official, SalnEntry } from '../app/db/officials.server';
 import Home, { loader as loadHome } from '../app/routes/home';
 import Person, { loader as loadPerson } from '../app/routes/official.$slug';
-import { sha256, typedFirestoreValue } from '../scripts/legacy-capture';
-import { prepareLegacyCopy } from '../scripts/legacy-copy';
+import { typedFirestoreValue } from '../scripts/firebase-capture';
+import { storeCapture } from './stored-officials';
 import { migrateArchive } from '../scripts/migrate';
-import baseline from './fixtures/legacy-public-2026-10-18.json';
+import baseline from './fixtures/officials-2026-10-18.json';
 
-const publicProfiles: LegacyProfile[] = baseline.profiles;
+const publicProfiles: Official[] = baseline.profiles;
 
 // Independent oracle: do not import the application's amount formatter or labels.
 const pesos = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const expectedAmount = (value: number | null) => value === null ? 'Not recorded' : pesos.format(value);
-const expectedTotals = (record: LegacyRecord) => ({
+const expectedTotals = (record: SalnEntry) => ({
   'Declared net worth': expectedAmount(record.net_worth),
   'Total assets': expectedAmount(record.total_assets),
   'Total liabilities': expectedAmount(record.total_liabilities),
@@ -50,27 +49,14 @@ function totals(html: string) {
 const render = (location: string, child: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(StaticRouter, { location }, child));
 const rootMatch = { id: 'root' as const, params: {}, pathname: '/', data: undefined, loaderData: undefined, handle: undefined };
 
-async function withCopiedProfiles(profiles: LegacyProfile[], check: () => Promise<void>) {
+async function withCopiedProfiles(profiles: Official[], check: () => Promise<void>) {
   const directory = await mkdtemp(join(tmpdir(), 'saln-values-'));
   const url = `file:${join(directory, 'archive.db')}`, { client, db } = connectArchive({ url });
   const prior = { ARCHIVE_ADAPTER: process.env.ARCHIVE_ADAPTER, TURSO_DATABASE_URL: process.env.TURSO_DATABASE_URL, TURSO_AUTH_TOKEN: process.env.TURSO_AUTH_TOKEN };
   try {
-    // Feed the real copy command a capture containing only the fixed public fields.
-    const documents = profiles.map(({ id, ...data }) => ({ id, path: `officials/${id}`, data: typedFirestoreValue(data) }));
-    const rawFiles = [];
-    for (const index of [1, 2]) for (const kind of ['typed', 'sdk']) {
-      const file = `officials-read-${index}.${kind}.json`;
-      const body = JSON.stringify(kind === 'typed' ? { documents } : { synthetic: true });
-      await writeFile(join(directory, file), body);
-      rawFiles.push({ file, sha256: sha256(body), byteSize: Buffer.byteLength(body) });
-    }
-    await writeFile(join(directory, 'capture.json'), JSON.stringify({
-      format: 'legacy-capture/v1', projectId: 'saln-tracker-ph', database: '(default)', scope: 'public_reader', writesPerformed: false,
-      completeDatabaseDocumentTree: false, startedAt: baseline.capturedAt, finishedAt: baseline.capturedAt, readTime: null,
-      documentCount: documents.length, dataSha256: sha256(canonicalJson(documents)), rawFiles,
-    }));
+    // The copy change reads a saved capture: here, only the fixed public fields.
     await migrateArchive(db);
-    await client.batch((await prepareLegacyCopy(directory)).statements, 'write');
+    await storeCapture(client, profiles.map(({ id, ...data }) => ({ id, path: `officials/${id}`, data: typedFirestoreValue(data) })), baseline.capturedAt);
     // Then the change that fills the tables the site reads.
     await client.executeMultiple(await readFile(new URL('../data/changes/0001-copy.sql', import.meta.url), 'utf8'));
     assert.equal((await client.execute(await readFile(new URL('../data/changes/0001-check.sql', import.meta.url), 'utf8'))).rows[0].differences, 0);
@@ -84,10 +70,10 @@ async function withCopiedProfiles(profiles: LegacyProfile[], check: () => Promis
   }
 }
 
-async function checkPages(profiles: LegacyProfile[]) {
+async function checkPages(profiles: Official[]) {
   const loaded = (await loadHome(routeArgs({ request: new Request('http://localhost/'), params: {}, context: {} }, '/'))).data;
   const homeData = { ...loaded, records: await loaded.records };
-  assert.deepEqual(homeData.records.legacy?.profiles, [...profiles].sort((a, b) => a.id < b.id ? -1 : 1), 'Home must preserve every public Firebase field and entry');
+  assert.deepEqual(homeData.records.officials?.profiles, [...profiles].sort((a, b) => a.id < b.id ? -1 : 1), 'Home must preserve every public Firebase field and entry');
   const homeHtml = render('/', createElement(Home, { loaderData: homeData, params: {}, matches: [rootMatch, { id: 'routes/home', params: {}, pathname: '/', data: homeData, loaderData: homeData, handle: undefined }] }));
   const cards = elements(homeHtml, 'article');
   assert.equal(cards.length, profiles.length, 'Home must show every profile exactly once');
@@ -108,12 +94,12 @@ async function checkPages(profiles: LegacyProfile[]) {
 
     const params = { slug: profile.id };
     const { data } = await loadPerson(routeArgs({ request: new Request(`http://localhost${path}`), params, context: {} }, '/official/:slug'));
-    assert.deepEqual(data.legacy, profile, `${profile.id}: profile loader must preserve every public field`);
+    assert.deepEqual(data.official, profile, `${profile.id}: profile loader must preserve every public field`);
     const html = render(path, createElement(Person, { loaderData: data, params, matches: [rootMatch, { id: 'routes/official.$slug', params, pathname: path, data, loaderData: data, handle: undefined }] }));
     assert.deepEqual(elements(html, 'h1').map(row => text(row.body)), [profile.name], `${profile.id}: profile name`);
     const entries = elements(html, 'section');
     const ordered = profile.saln_records.map((record, index) => ({ record, index })).sort((a, b) => b.record.year - a.record.year);
-    assert.deepEqual(entries.map(entry => attribute(entry.attributes, 'id')), ordered.map(({ index }) => `legacy-entry-${index + 1}`), `${profile.id}: all entries in year order, with stable distinct links`);
+    assert.deepEqual(entries.map(entry => attribute(entry.attributes, 'id')), ordered.map(({ index }) => `entry-${index + 1}`), `${profile.id}: all entries in year order, with stable distinct links`);
     for (const [position, { record, index }] of ordered.entries()) {
       const entry = entries[position].body, label = `${profile.id}, entry ${index + 1}, ${record.year}`;
       assert.deepEqual(elements(entry, 'h2').map(row => text(row.body)), [`${record.year} SALN entry`], `${label}: year`);
@@ -167,8 +153,8 @@ test('all 49 Firebase profiles and 129 SALN entries retain their exact values th
 });
 
 test('distinct same-year entries preserve cents, zero, missing and negative amounts without recalculating declared totals', async () => {
-  const record: LegacyRecord = { year: 2024, total_assets: 1234.56, total_liabilities: 0, net_worth: 987.65, date_filed: null, status: null, source_url: '/saln/test.pdf', source_description: 'Test source & note', assets: [{ description: 'First item', value: 1234.56, source: 'A & B' }, { description: 'Unknown value', value: null, source: null }], liabilities: [{ creditor: 'Test creditor', nature: 'Unknown balance', balance: null }] };
-  const profiles: LegacyProfile[] = [{ id: 'test-person', slug: 'test-person', name: "Test O'Name", position: null, agency: null, status: null, term_start: null, term_end: null, saln_records: [
+  const record: SalnEntry = { year: 2024, total_assets: 1234.56, total_liabilities: 0, net_worth: 987.65, date_filed: null, status: null, source_url: '/saln/test.pdf', source_description: 'Test source & note', assets: [{ description: 'First item', value: 1234.56, source: 'A & B' }, { description: 'Unknown value', value: null, source: null }], liabilities: [{ creditor: 'Test creditor', nature: 'Unknown balance', balance: null }] };
+  const profiles: Official[] = [{ id: 'test-person', slug: 'test-person', name: "Test O'Name", position: null, agency: null, status: null, term_start: null, term_end: null, saln_records: [
     record,
     { ...record, total_assets: null, total_liabilities: null, net_worth: -12.34, source_url: null, assets: [], liabilities: [{ creditor: null, nature: null, balance: 0 }] },
     { ...record, year: 2023, total_assets: 0, total_liabilities: null, net_worth: null, assets: [{ description: 'Zero value', value: 0, source: null }], liabilities: [] },

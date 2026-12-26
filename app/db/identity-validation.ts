@@ -1,7 +1,7 @@
 import type { IdentityMatch } from "../archive/types";
 import { citation, object, parsePartialDate, strings, text, validateReviewedPerson, type ReviewedPerson } from "./validation";
 
-export interface LegacyPersonIdentity {
+export interface AliasPersonIdentity {
   person: ReviewedPerson["person"];
   identifiers: string[];
   slugs: string[];
@@ -10,22 +10,22 @@ export interface LegacyPersonIdentity {
 
 export interface ReviewedIdentities {
   review: ReviewedPerson["review"];
-  legacyPeople: LegacyPersonIdentity[];
+  legacyPeople: AliasPersonIdentity[];
   matches: Omit<IdentityMatch, "reviewedAt">[];
   documents: { path: string; sourceDocumentId: string; sha256: string }[];
 }
 
-export function legacyPersonRecord(review: ReviewedPerson["review"], entry: LegacyPersonIdentity): ReviewedPerson {
+export function aliasPersonRecord(review: ReviewedPerson["review"], entry: AliasPersonIdentity): ReviewedPerson {
   return { review, person: entry.person, offices: [], tenures: [], jurisdictions: [], jurisdictionRelationships: [], constituencies: [], electoralTerms: [] };
 }
 
-export function legacyDocumentPath(value: unknown): string {
-  const path = text(value, "legacy document path");
+export function documentPath(value: unknown): string {
+  const path = text(value, "original PDF path");
   const decoded = decodeURIComponent(path);
   if (!path.startsWith("/saln/") || !path.endsWith(".pdf") || /[?#\\\x00-\x1f\x7f]/.test(decoded) || /%[0-9a-f]{2}/i.test(decoded) || decoded.slice(1).split("/").some(part => !part || part === "." || part === "..")) {
-    throw new Error("Legacy document path must be an exact /saln/ PDF path without traversal");
+    throw new Error("Original PDF path must be an exact /saln/ PDF path without traversal");
   }
-  if (new URL(path, "https://archive.invalid").pathname !== path) throw new Error("Legacy document path is not canonical");
+  if (new URL(path, "https://archive.invalid").pathname !== path) throw new Error("Original PDF path is not canonical");
   return path;
 }
 
@@ -42,14 +42,14 @@ export function validateReviewedIdentities(value: unknown): ReviewedIdentities {
     return result;
   }
   const legacyPeople = rows(root.legacyPeople, value => {
-    const entry = object(value, ["person", "identifiers", "slugs", "sourceUrl"], "legacy Person");
+    const entry = object(value, ["person", "identifiers", "slugs", "sourceUrl"], "legacyPeople entry");
     const person = validateReviewedPerson({ review, person: entry.person, offices: [], tenures: [], jurisdictions: [], jurisdictionRelationships: [], constituencies: [], electoralTerms: [] }).person;
-    const slugs = strings(entry.slugs, "legacy slugs");
-    if (slugs.some(slug => !/^[a-z0-9][a-z0-9._-]*$/.test(slug))) throw new Error("Legacy slug must be URL-safe");
-    const sourceUrl = text(entry.sourceUrl, "legacy source URL");
+    const slugs = strings(entry.slugs, "legacyPeople slugs");
+    if (slugs.some(slug => !/^[a-z0-9][a-z0-9._-]*$/.test(slug))) throw new Error("legacyPeople slug must be URL-safe");
+    const sourceUrl = text(entry.sourceUrl, "legacyPeople source URL");
     const source = new URL(sourceUrl);
-    if (!["http:", "https:"].includes(source.protocol) || source.username || source.password) throw new Error("Legacy source must be a public HTTP URL");
-    return { person, identifiers: strings(entry.identifiers, "legacy identifiers"), slugs, sourceUrl };
+    if (!["http:", "https:"].includes(source.protocol) || source.username || source.password) throw new Error("legacyPeople source must be a public HTTP URL");
+    return { person, identifiers: strings(entry.identifiers, "legacyPeople identifiers"), slugs, sourceUrl };
   }, entry => entry.person.id);
   const matches = rows(root.matches, value => {
     const row = object(value, ["id", "fromPersonId", "toPersonId", "reason", "citations"], "Identity Match");
@@ -63,10 +63,10 @@ export function validateReviewedIdentities(value: unknown): ReviewedIdentities {
   }, row => row.id);
   if (new Set(matches.map(row => row.fromPersonId)).size !== matches.length) throw new Error("A Person cannot have two merge targets");
   const documents = rows(root.documents, value => {
-    const row = object(value, ["path", "sourceDocumentId", "sha256"], "legacy document");
-    const sha256 = text(row.sha256, "legacy checksum");
-    if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error("Legacy document requires a SHA-256 checksum");
-    return { path: legacyDocumentPath(row.path), sourceDocumentId: text(row.sourceDocumentId, "legacy Source Document ID"), sha256 };
+    const row = object(value, ["path", "sourceDocumentId", "sha256"], "original PDF");
+    const sha256 = text(row.sha256, "original PDF checksum");
+    if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error("Original PDF requires a SHA-256 checksum");
+    return { path: documentPath(row.path), sourceDocumentId: text(row.sourceDocumentId, "original PDF Source Document ID"), sha256 };
   }, row => row.path);
   if (!legacyPeople.length && !matches.length && !documents.length) throw new Error("Identity manifest is empty");
   return { review, legacyPeople, matches, documents };

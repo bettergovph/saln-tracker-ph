@@ -37,7 +37,8 @@ export function ProfileTimeline({ items, children }: { items: TimelineItem[]; ch
     const media = window.matchMedia('(min-width: 64rem)');
     const update = () => setWide(media.matches);
     const navigate = () => {
-      setHash(window.location.hash);
+      // Old links use #legacy-entry-N.
+      setHash(window.location.hash.replace(/^#legacy-(?=entry-)/, '#'));
       setSelection(undefined);
     };
     update();

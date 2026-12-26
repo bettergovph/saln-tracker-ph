@@ -15,7 +15,7 @@ export default {
       const asset = await env.ASSETS.fetch(request);
       if (asset.status !== 404) return asset;
 
-      // Small PDFs are ordinary assets. Only consult the index for a missing legacy PDF.
+      // Small PDFs are ordinary assets. Only consult the index for a missing original PDF.
       if (url.pathname.startsWith("/saln/") && url.pathname.endsWith(".pdf")) {
         const index = await env.ASSETS.fetch(new URL("/pdf-parts/index.json", url));
         if (index.ok) {

@@ -1,7 +1,7 @@
 import type { Archive, ArchiveHome, DirectoryResult, PersonRecord } from '../app/archive/types';
 import { searchText } from '../app/archive/directory';
 import { previewProfiles } from '../app/archive/preview-filings.server';
-import saved from '../data/preview/legacy-public-2026-10-18.json';
+import saved from '../data/preview/officials-2026-10-18.json';
 import projection from '../.data/saln.generated.json';
 
 const { directory, home, people, matches, search, aliases } = projection as {
@@ -14,7 +14,7 @@ const { directory, home, people, matches, search, aliases } = projection as {
 };
 
 // This build is explicitly read-only. The release has no reviewed filings.
-// Legacy PDFs remain available from the original /saln/ paths.
+// Original PDFs remain available from the original /saln/ paths.
 const archive: Archive = {
   async readHome() { return home; },
   async listPeople() { return people; },
@@ -30,10 +30,10 @@ const archive: Archive = {
     return { ...directory, rows, total: rows.length };
   },
   async findSourceDocument() { return null; },
-  async findLegacyDocument() { return null; },
+  async findDocumentByPath() { return null; },
 };
 
 export async function getArchive() { return archive; }
-export async function readLegacyRecords() {
+export async function readOfficials() {
   return { profiles: previewProfiles(saved.profiles) };
 }

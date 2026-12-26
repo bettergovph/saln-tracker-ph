@@ -214,7 +214,7 @@
   .profile-timeline-count { @apply font-sans-ed text-xs font-normal; }
   .profile-filings { @apply min-w-0 space-y-4; }
   .profile-filing { @apply min-w-0 border border-ed-rule bg-ed-paper; }
-  .profile-reader:not(.profile-reader-split) .profile-filing:target, .profile-filing:has([aria-expanded=true]) { @apply border-ed-navy; }
+  .profile-reader:not(.profile-reader-split) .profile-filing:target, .profile-reader:not(.profile-reader-split) .profile-filing:has(> span:target), .profile-filing:has([aria-expanded=true]) { @apply border-ed-navy; }
   .profile-filing-header { @apply border-b border-ed-rule bg-ed-paper-2 px-4 py-3; }
   .profile-filing-details { @apply min-w-0 space-y-4 p-4; overflow-wrap: anywhere; }
   .profile-filing-preview { @apply min-w-0 border border-ed-rule-strong bg-ed-paper; }

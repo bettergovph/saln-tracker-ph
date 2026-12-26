@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { hasLegacyFilters, type LegacyDirectoryFilters, type LegacyDirectoryOptions } from '../archive/legacy-directory';
+import { hasOfficialsFilters, type OfficialsDirectoryFilters, type OfficialsDirectoryOptions } from '../archive/officials-directory';
 import { TextField } from './ui/Archive';
 import { Button } from './ui/Button';
 
@@ -9,18 +9,18 @@ const controls = [
   { field: 'year', label: 'Reporting year', all: 'All years' },
 ] as const;
 
-export function LegacyFilters({ filters, options }: {
-  filters: LegacyDirectoryFilters;
-  options: LegacyDirectoryOptions;
+export function OfficialFilters({ filters, options }: {
+  filters: OfficialsDirectoryFilters;
+  options: OfficialsDirectoryOptions;
 }) {
-  const filtered = hasLegacyFilters(filters);
+  const filtered = hasOfficialsFilters(filters);
   return <form key={JSON.stringify(filters)} method="get" action="/" className="directory-search" aria-label="Search SALNs">
     <div className="directory-search-query">
-      <TextField id="legacy-query" name="q" label="Name, position or agency" type="search" placeholder="e.g. president, senator" maxLength={128} defaultValue={filters.q} />
+      <TextField id="official-query" name="q" label="Name, position or agency" type="search" placeholder="e.g. president, senator" maxLength={128} defaultValue={filters.q} />
     </div>
     {controls.map(({ field, label, all }) => <div className="archive-field directory-search-select" key={field}>
-      <label htmlFor={`legacy-${field}`}>{label}</label>
-      <select id={`legacy-${field}`} className="archive-input" name={field} defaultValue={filters[field]}>
+      <label htmlFor={`official-${field}`}>{label}</label>
+      <select id={`official-${field}`} className="archive-input" name={field} defaultValue={filters[field]}>
         <option value="">{all}</option>
         {options[field].map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         {filters[field] && !options[field].some(option => option.value === filters[field]) && <option value={filters[field]}>{label} unavailable</option>}

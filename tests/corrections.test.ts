@@ -322,7 +322,7 @@ test("migration preserves the existing ledger and can reverse populated correcti
     for (const name of ["0000_archive_identity.sql", "0001_filing_documents.sql", "0002_reviewed_manifests.sql"]) {
       await client.batch((await readFile(new URL(`../drizzle/${name}`, import.meta.url), "utf8")).split("--> statement-breakpoint").map(sql => sql.trim()).filter(Boolean), "write");
     }
-    const prior = { id: "legacy-ledger", kind: "person" as const, version: 1, digest: "a".repeat(64), canonicalPayload: "{}", appliedAt: "2026-09-25T00:00:00.000Z" };
+    const prior = { id: "earlier-ledger", kind: "person" as const, version: 1, digest: "a".repeat(64), canonicalPayload: "{}", appliedAt: "2026-09-25T00:00:00.000Z" };
     await db.insert(manifestApplications).values(prior);
     const later = { ...prior, id: "a-later-ledger", digest: "b".repeat(64) };
     await db.insert(manifestApplications).values(later);

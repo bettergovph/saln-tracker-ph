@@ -11,7 +11,7 @@ test("local archive is empty for every method", async () => {
   assert.deepEqual(await archive.listPeople(), []);
   assert.equal(await archive.findPersonBySlug("absent"), null);
   assert.equal(await archive.findSourceDocument("a".repeat(64)), null);
-  assert.equal(await archive.findLegacyDocument("absent"), null);
+  assert.equal(await archive.findDocumentByPath("absent"), null);
 });
 
 test("route loaders run locally without Firebase and preserve the missing-profile response", async () => {
