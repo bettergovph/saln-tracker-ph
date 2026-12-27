@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-26T12:18:56.762Z",
+  "capturedAt": "2026-12-27T15:59:57.509Z",
   "profiles": [
     {
       "id": "aimee-ferolino-ampoloquio",
@@ -336,13 +336,13 @@
         },
         {
           "year": 2015,
-          "total_assets": null,
-          "total_liabilities": null,
-          "net_worth": 5984089.23,
+          "total_assets": 12169000,
+          "total_liabilities": 6184910.23,
+          "net_worth": 5984089.77,
           "date_filed": null,
           "status": "submitted",
-          "source_url": "https://www.rappler.com/newsbreak/in-depth/136753-cynthia-villar-senators-saln-2013-2014-2015/",
-          "source_description": "Rappler News Report",
+          "source_url": "https://pcij.org/2016/05/05/robredo-escudero-trillanesbrwhat-their-2015-saln-show/ https://www.rappler.com/newsbreak/in-depth/136753-cynthia-villar-senators-saln-2013-2014-2015/",
+          "source_description": "Declared figures from the 2015 SALN, via PCIJ. Additional source: Rappler News Report, which gives net worth as PHP 5,984,089.23",
           "assets": [],
           "liabilities": []
         },
@@ -528,13 +528,13 @@
         },
         {
           "year": 2016,
-          "total_assets": null,
-          "total_liabilities": null,
-          "net_worth": 33860702,
+          "total_assets": 41181275.59,
+          "total_liabilities": 7320573,
+          "net_worth": 33860702.59,
           "date_filed": null,
           "status": "submitted",
-          "source_url": "https://www.gmanetwork.com/news/topstories/nation/611244/villar-pacquiao-are-senate-billionaires-trillanes-poorest/story/",
-          "source_description": "GMA News Report",
+          "source_url": "https://moneypolitics.pcij.org/#/display/1405/ https://pcij.org/ https://www.gmanetwork.com/news/topstories/nation/611244/villar-pacquiao-are-senate-billionaires-trillanes-poorest/story/",
+          "source_description": "Transcribed by MoneyPolitics.PCIJ.org, Philippine Center for Investigative Journalism (PCIJ person ID 1405, SALN ID 7372), as of December 31, 2016; not a copy of the SALN. Total assets, PHP 41,181,275.59, are the sum of PHP 17,399,451.25 in real property and PHP 23,781,824.34 in personal property. Total liabilities, PHP 7,320,573.00, are as transcribed by PCIJ. PCIJ names its sources as the Office of the Ombudsman, Office of the President, Civil Service Commission, Senate, and various offices. Additional source: GMA News Report, which gives net worth as PHP 33,860,702",
           "assets": [],
           "liabilities": []
         }
@@ -877,12 +877,12 @@
         {
           "year": 2018,
           "total_assets": 3719941858,
-          "total_liabilities": null,
+          "total_liabilities": 0,
           "net_worth": 3719941858,
           "date_filed": null,
           "status": "submitted",
-          "source_url": "https://web.archive.org/web/20250922012548/https://legacy.senate.gov.ph/Summary%202018%20SALN.pdf https://web.archive.org/web/20240711225525id_/http://legacy.senate.gov.ph/table_2018saln.pdf",
-          "source_description": "Senator, as of December 31, 2018. Philippine Senate 2018 SALN summary (Internet Archive copy), page 1, row 23, printed as CYNTHIA A. VILLAR. Same figures in Philippine Senate 2018 SALN alternate table copy, page 1, row 23. Liabilities are printed as N/A and are shown as unknown, not zero.",
+          "source_url": "https://web.archive.org/web/20250922012548/https://legacy.senate.gov.ph/Summary%202018%20SALN.pdf https://web.archive.org/web/20240711225525id_/http://legacy.senate.gov.ph/table_2018saln.pdf https://www.gmanetwork.com/news/story/695741 https://news.abs-cbn.com/news/05/27/19/villar-pacquiao-are-phs-wealthiest-senators https://philstar.com/headlines/2019/05/28/1921550/cynthia-villar-manny-pacquiao-still-richest-senators",
+          "source_description": "Senator, as of December 31, 2018. Philippine Senate 2018 SALN summary (Internet Archive copy), page 1, row 23, printed as CYNTHIA A. VILLAR. Same figures in Philippine Senate 2018 SALN alternate table copy, page 1, row 23. Liabilities are printed as N/A and are recorded as zero because GMA News, ABS-CBN News and Philstar reported no liabilities.",
           "assets": [],
           "liabilities": []
         }
@@ -1179,13 +1179,13 @@
         },
         {
           "year": 2015,
-          "total_assets": null,
-          "total_liabilities": null,
-          "net_worth": 211077912.4,
+          "total_assets": 231645581.45,
+          "total_liabilities": 20567669.08,
+          "net_worth": 211077912.37,
           "date_filed": null,
           "status": "submitted",
-          "source_url": "https://www.rappler.com/newsbreak/in-depth/136753-cynthia-villar-senators-saln-2013-2014-2015/",
-          "source_description": "Rappler News Report. The source rounds the centavos. Declared figure based on tax declaration and acquisition cost; the filing also has an appraisal-based figure.",
+          "source_url": "https://gmanetwork.com/news/eleksyon2022/candidates/ferdinandjrmarcos https://www.rappler.com/newsbreak/in-depth/136753-cynthia-villar-senators-saln-2013-2014-2015/",
+          "source_description": "GMA News candidate profile (2022), SALN figures as of 2015. Declared figures based on tax declaration and acquisition cost; the filing also has appraisal-based figures. Additional source: Rappler News Report, which rounds the centavos of the net worth",
           "assets": [],
           "liabilities": []
         },
@@ -1275,13 +1275,13 @@
         },
         {
           "year": 2017,
-          "total_assets": null,
-          "total_liabilities": null,
+          "total_assets": 13502082.09,
+          "total_liabilities": 5000000,
           "net_worth": 8502082.09,
           "date_filed": null,
           "status": "submitted",
-          "source_url": "https://www.rappler.com/philippines/202728-senators-2017-saln-villar-pacquiao-richest/",
-          "source_description": "Rappler News Report",
+          "source_url": "https://moneypolitics.pcij.org/#/display/1743/ https://pcij.org/ https://www.rappler.com/philippines/202728-senators-2017-saln-villar-pacquiao-richest/",
+          "source_description": "Transcribed by MoneyPolitics.PCIJ.org, Philippine Center for Investigative Journalism (PCIJ person ID 1743, SALN ID 6636), as of December 31, 2017; not a copy of the SALN. Total assets, PHP 13,502,082.09, are personal property only; PCIJ shows no amount for real property. Total liabilities, PHP 5,000,000.00, are as transcribed by PCIJ. PCIJ names its sources as the Office of the Ombudsman, Office of the President, Civil Service Commission, Senate, and various offices. Additional source: Rappler News Report",
           "assets": [],
           "liabilities": []
         },
@@ -1311,13 +1311,13 @@
         },
         {
           "year": 2013,
-          "total_assets": null,
+          "total_assets": 8243820.21,
           "total_liabilities": null,
           "net_worth": 8243820.21,
           "date_filed": null,
           "status": "submitted",
-          "source_url": "https://www.rappler.com/newsbreak/58694-congress-senators-2013-saln/",
-          "source_description": "Rappler News Report",
+          "source_url": "https://moneypolitics.pcij.org/#/display/1743/ https://pcij.org/ https://www.rappler.com/newsbreak/58694-congress-senators-2013-saln/",
+          "source_description": "Transcribed by MoneyPolitics.PCIJ.org, Philippine Center for Investigative Journalism (PCIJ person ID 1743, SALN ID 3251), as of December 31, 2013; not a copy of the SALN. Total assets, PHP 8,243,820.21, are the sum of PHP 2,348,323.33 in real property and PHP 5,895,496.88 in personal property. PCIJ shows no amount for liabilities; they are shown as unknown, not zero. PCIJ names its sources as the Office of the Ombudsman, Office of the President, Civil Service Commission, Senate, and various offices. Additional source: Rappler News Report",
           "assets": [],
           "liabilities": []
         },
@@ -1672,12 +1672,12 @@
         {
           "year": 2018,
           "total_assets": 25882099,
-          "total_liabilities": null,
+          "total_liabilities": 0,
           "net_worth": 25882099,
           "date_filed": null,
           "status": "submitted",
-          "source_url": "https://web.archive.org/web/20250922012548/https://legacy.senate.gov.ph/Summary%202018%20SALN.pdf https://web.archive.org/web/20240711225525id_/http://legacy.senate.gov.ph/table_2018saln.pdf",
-          "source_description": "Senator, as of December 31, 2018. Philippine Senate 2018 SALN summary (Internet Archive copy), page 1, row 13, printed as GREGORIO B. HONASAN II. Same figures in Philippine Senate 2018 SALN alternate table copy, page 1, row 13. Liabilities are printed as N/A and are shown as unknown, not zero.",
+          "source_url": "https://web.archive.org/web/20250922012548/https://legacy.senate.gov.ph/Summary%202018%20SALN.pdf https://web.archive.org/web/20240711225525id_/http://legacy.senate.gov.ph/table_2018saln.pdf https://www.gmanetwork.com/news/story/695741 https://news.abs-cbn.com/news/05/27/19/villar-pacquiao-are-phs-wealthiest-senators https://philstar.com/headlines/2019/05/28/1921550/cynthia-villar-manny-pacquiao-still-richest-senators",
+          "source_description": "Senator, as of December 31, 2018. Philippine Senate 2018 SALN summary (Internet Archive copy), page 1, row 13, printed as GREGORIO B. HONASAN II. Same figures in Philippine Senate 2018 SALN alternate table copy, page 1, row 13. Liabilities are printed as N/A and are recorded as zero because GMA News, ABS-CBN News and Philstar reported no liabilities.",
           "assets": [],
           "liabilities": []
         }
@@ -1875,13 +1875,13 @@
         },
         {
           "year": 2015,
-          "total_assets": null,
-          "total_liabilities": null,
-          "net_worth": 193162258.8,
+          "total_assets": 213597228.78,
+          "total_liabilities": 20434970,
+          "net_worth": 193162258.78,
           "date_filed": null,
           "status": "submitted",
-          "source_url": "https://www.rappler.com/newsbreak/in-depth/136753-cynthia-villar-senators-saln-2013-2014-2015/",
-          "source_description": "Rappler News Report. The source rounds the centavos.",
+          "source_url": "https://moneypolitics.pcij.org/#/display/23579/ https://pcij.org/ https://www.rappler.com/newsbreak/in-depth/136753-cynthia-villar-senators-saln-2013-2014-2015/",
+          "source_description": "Transcribed by MoneyPolitics.PCIJ.org, Philippine Center for Investigative Journalism (PCIJ person ID 23579, SALN ID 14096), as of December 31, 2015; not a copy of the SALN. Total assets, PHP 213,597,228.78, are the sum of PHP 66,074,880.64 in real property and PHP 147,522,348.14 in personal property. Total liabilities, PHP 20,434,970.00, are as transcribed by PCIJ. PCIJ names its sources as the Office of the Ombudsman, Office of the President, Civil Service Commission, Senate, and various offices. Additional source: Rappler News Report, which gives net worth as PHP 193,162,258.80",
           "assets": [],
           "liabilities": []
         }
@@ -2524,12 +2524,12 @@
         {
           "year": 2018,
           "total_assets": 28662212,
-          "total_liabilities": null,
+          "total_liabilities": 0,
           "net_worth": 28662212,
           "date_filed": null,
           "status": "submitted",
-          "source_url": "https://web.archive.org/web/20250922012548/https://legacy.senate.gov.ph/Summary%202018%20SALN.pdf https://web.archive.org/web/20240711225525id_/http://legacy.senate.gov.ph/table_2018saln.pdf",
-          "source_description": "Senator, as of December 31, 2018. Philippine Senate 2018 SALN summary (Internet Archive copy), page 1, row 19, printed as AQUILINO MARTIN L. PIMENTEL III. Same figures in Philippine Senate 2018 SALN alternate table copy, page 1, row 19. Liabilities are printed as N/A and are shown as unknown, not zero.",
+          "source_url": "https://web.archive.org/web/20250922012548/https://legacy.senate.gov.ph/Summary%202018%20SALN.pdf https://web.archive.org/web/20240711225525id_/http://legacy.senate.gov.ph/table_2018saln.pdf https://www.gmanetwork.com/news/story/695741 https://news.abs-cbn.com/news/05/27/19/villar-pacquiao-are-phs-wealthiest-senators",
+          "source_description": "Senator, as of December 31, 2018. Philippine Senate 2018 SALN summary (Internet Archive copy), page 1, row 19, printed as AQUILINO MARTIN L. PIMENTEL III. Same figures in Philippine Senate 2018 SALN alternate table copy, page 1, row 19. Liabilities are printed as N/A and are recorded as zero because GMA News and ABS-CBN News reported no liabilities.",
           "assets": [],
           "liabilities": []
         }
@@ -2547,25 +2547,25 @@
       "saln_records": [
         {
           "year": 2016,
-          "total_assets": null,
-          "total_liabilities": null,
+          "total_assets": 9800246.62,
+          "total_liabilities": 3182611,
           "net_worth": 6617635.62,
           "date_filed": null,
           "status": "submitted",
-          "source_url": "https://www.gmanetwork.com/news/topstories/nation/611244/villar-pacquiao-are-senate-billionaires-trillanes-poorest/story/",
-          "source_description": "GMA News Report",
+          "source_url": "https://moneypolitics.pcij.org/#/display/1740/ https://pcij.org/ https://www.gmanetwork.com/news/topstories/nation/611244/villar-pacquiao-are-senate-billionaires-trillanes-poorest/story/",
+          "source_description": "Transcribed by MoneyPolitics.PCIJ.org, Philippine Center for Investigative Journalism (PCIJ person ID 1740, SALN ID 7396), as of December 31, 2016; not a copy of the SALN. Total assets, PHP 9,800,246.62, are personal property only; PCIJ shows no amount for real property. Total liabilities, PHP 3,182,611.00, are as transcribed by PCIJ. PCIJ names its sources as the Office of the Ombudsman, Office of the President, Civil Service Commission, Senate, and various offices. Additional source: GMA News Report",
           "assets": [],
           "liabilities": []
         },
         {
           "year": 2017,
-          "total_assets": null,
-          "total_liabilities": null,
+          "total_assets": 10239848.69,
+          "total_liabilities": 2294875,
           "net_worth": 7944973.69,
           "date_filed": null,
           "status": "submitted",
-          "source_url": "https://www.rappler.com/philippines/202728-senators-2017-saln-villar-pacquiao-richest/",
-          "source_description": "Rappler News Report",
+          "source_url": "https://moneypolitics.pcij.org/#/display/1740/ https://pcij.org/ https://www.rappler.com/philippines/202728-senators-2017-saln-villar-pacquiao-richest/",
+          "source_description": "Transcribed by MoneyPolitics.PCIJ.org, Philippine Center for Investigative Journalism (PCIJ person ID 1740, SALN ID 6607), as of December 31, 2017; not a copy of the SALN. Total assets, PHP 10,239,848.69, are personal property only; PCIJ shows no amount for real property. Total liabilities, PHP 2,294,875.00, are as transcribed by PCIJ. PCIJ names its sources as the Office of the Ombudsman, Office of the President, Civil Service Commission, Senate, and various offices. Additional source: Rappler News Report",
           "assets": [],
           "liabilities": []
         },
@@ -3981,13 +3981,13 @@
         },
         {
           "year": 2013,
-          "total_assets": null,
-          "total_liabilities": null,
+          "total_assets": 77835796.53,
+          "total_liabilities": 4539481.71,
           "net_worth": 73296314.82,
           "date_filed": null,
           "status": "submitted",
-          "source_url": "https://www.rappler.com/newsbreak/58694-congress-senators-2013-saln/",
-          "source_description": "Rappler News Report",
+          "source_url": "https://moneypolitics.pcij.org/#/display/83/ https://pcij.org/ https://www.rappler.com/newsbreak/58694-congress-senators-2013-saln/",
+          "source_description": "Transcribed by MoneyPolitics.PCIJ.org, Philippine Center for Investigative Journalism (PCIJ person ID 83, SALN ID 2963), as of December 31, 2013; not a copy of the SALN. Total assets, PHP 77,835,796.53, are personal property only; PCIJ shows no amount for real property. Total liabilities, PHP 4,539,481.71, are as transcribed by PCIJ. PCIJ names its sources as the Office of the Ombudsman, Office of the President, Civil Service Commission, Senate, and various offices. Additional source: Rappler News Report",
           "assets": [],
           "liabilities": []
         },
@@ -4345,13 +4345,13 @@
         },
         {
           "year": 2016,
-          "total_assets": null,
-          "total_liabilities": null,
+          "total_assets": 16932952.7,
+          "total_liabilities": 600000,
           "net_worth": 16332952.7,
           "date_filed": null,
           "status": "submitted",
-          "source_url": "https://www.gmanetwork.com/news/topstories/nation/611244/villar-pacquiao-are-senate-billionaires-trillanes-poorest/story/",
-          "source_description": "GMA News Report",
+          "source_url": "https://moneypolitics.pcij.org/#/display/2462/ https://pcij.org/ https://www.gmanetwork.com/news/topstories/nation/611244/villar-pacquiao-are-senate-billionaires-trillanes-poorest/story/",
+          "source_description": "Transcribed by MoneyPolitics.PCIJ.org, Philippine Center for Investigative Journalism (PCIJ person ID 2462, SALN ID 7459), as of December 31, 2016; not a copy of the SALN. Total assets, PHP 16,932,952.70, are the sum of PHP 8,730,000.00 in real property and PHP 8,202,952.70 in personal property. Total liabilities, PHP 600,000.00, are as transcribed by PCIJ. PCIJ shows no net worth; the amount here is from GMA News and equals total assets minus total liabilities. PCIJ names its sources as the Office of the Ombudsman, Office of the President, Civil Service Commission, Senate, and various offices. Additional source: GMA News Report",
           "assets": [],
           "liabilities": []
         }
@@ -5647,13 +5647,13 @@
         },
         {
           "year": 2017,
-          "total_assets": null,
+          "total_assets": 88226485.77,
           "total_liabilities": null,
           "net_worth": 88226485.77,
           "date_filed": null,
           "status": "submitted",
-          "source_url": "https://www.rappler.com/philippines/202728-senators-2017-saln-villar-pacquiao-richest/",
-          "source_description": "Rappler News Report",
+          "source_url": "https://moneypolitics.pcij.org/#/display/1744/ https://pcij.org/ https://www.rappler.com/philippines/202728-senators-2017-saln-villar-pacquiao-richest/",
+          "source_description": "Transcribed by MoneyPolitics.PCIJ.org, Philippine Center for Investigative Journalism (PCIJ person ID 1744, SALN ID 6661), as of December 31, 2017; not a copy of the SALN. Total assets, PHP 88,226,485.77, are the sum of PHP 40,178,181.82 in real property and PHP 48,048,303.95 in personal property. PCIJ shows no amount for liabilities; they are shown as unknown, not zero. PCIJ names its sources as the Office of the Ombudsman, Office of the President, Civil Service Commission, Senate, and various offices. Additional source: Rappler News Report",
           "assets": [],
           "liabilities": []
         },
