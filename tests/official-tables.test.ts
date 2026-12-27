@@ -152,6 +152,23 @@ test('the site reads only the latest position of each official', () => withDatab
   });
 }));
 
+test('a profile read returns only the officials whose ID or slug matches, exactly as the full read does', () => withDatabase(async ({ db, url }) => {
+  const entry = (year: number) => ({ year, net_worth: year, assets: [{ description: `Land ${year}`, value: 1, source: null }], liabilities: [{ creditor: `Bank ${year}`, nature: null, balance: 2 }] });
+  await storeOfficials(db, [
+    { id: 'first', slug: 'old-first', name: 'First', position: 'Senator', saln_records: [entry(2023), entry(2024)] },
+    { id: 'second', name: 'Second', saln_records: [entry(2022)] },
+    { id: 'third', slug: 'first', name: 'Third', position: 'Mayor' },
+  ]);
+  await readingFrom(url, async () => {
+    const { profiles } = (await readOfficials())!;
+    assert.equal(profiles.length, 3);
+    for (const keys of [['first'], ['old-first'], ['second'], ['third', 'second']]) {
+      assert.deepEqual((await readOfficials(keys))!.profiles, profiles.filter(({ id, slug }) => keys.includes(id) || keys.includes(slug)), keys.join());
+    }
+    assert.equal(await readOfficials(['nobody']), null);
+  });
+}));
+
 test('the site reads in one read-only batch, returns nothing for empty tables and fails without them', async t => {
   await withDatabase(({ client, url }) => readingFrom(url, async () => {
     const calls = (['batch', 'execute', 'executeMultiple', 'migrate', 'transaction'] as const).map(name => t.mock.method(Object.getPrototypeOf(client) as typeof client, name));
