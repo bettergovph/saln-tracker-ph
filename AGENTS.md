@@ -50,6 +50,7 @@ The reviewed view is always empty in that mode. To see reviewed data, run agains
 
 **Researching sources**
 - Fetch pages and PDFs in bulk with `npm run fetch:sources -- urls.txt`, started in the background so other work continues. It runs hosts side by side, limits each host to two requests, and reuses pages saved in `.data/fetch/`. Delete a saved file to fetch it again.
+- After citing a new article, run `npm run archive:sources` to find its Internet Archive copy, and check the copy before listing it. See "Archived copies of news sources" in `ops/data-changes.md`.
 
 **Changing data**
 - Change what the default pages show with a numbered, sourced SQL file in `data/changes/`, never by editing the saved Firebase copy. Follow `ops/data-changes.md`.

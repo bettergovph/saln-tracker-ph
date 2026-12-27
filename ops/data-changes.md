@@ -67,7 +67,16 @@ UPDATE audit_log SET note = 'Change NNNN: new position' WHERE note IS NULL;
 
 ### Archived copies of news sources
 
-News pages move and disappear, so the site shows an "Archived copy" link beside a source listed in [source-archives.json](../app/archive/source-archives.json), which maps the exact address in `source_url` to its Internet Archive copy. After citing a new article, add its copy there. Open the copy first and check that it shows the cited figures: some captures are error pages, or were taken before the article was complete.
+News pages move and disappear, so the site shows an "Archived copy" link beside a source listed in [source-archives.json](../app/archive/source-archives.json), which maps the exact address in `source_url` to its Internet Archive copy.
+
+After a data change that cites a new article is live:
+
+1. Run `npm run archive:refresh-preview` to get the live entries, then `npm run archive:sources`. It looks up each cited article that is not listed yet, so it is safe to repeat.
+2. For each `FOUND` article, open the copy and check that it shows the printed figures. Some captures are error pages, or were taken before the article was complete. If it is good, add the printed line to the list.
+3. For each `NO COPY` article, open the printed link in a browser to confirm, because the lookup can miss a copy. If there is none, ask the project owner before saving one there: it creates a permanent public copy on another site. Then run the command again to get its address.
+4. Commit the changed list.
+
+The command only looks up copies. The Internet Archive refuses scripts that open or save pages, so do those steps in a browser.
 
 Host only official documents on this site, such as Senate and House tables. Link to news articles and never copy them.
 
