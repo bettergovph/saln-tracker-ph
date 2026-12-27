@@ -19,6 +19,7 @@ import { applyReviewedManifest } from '../app/db/manifests.server';
 import type { Official } from '../app/db/officials.server';
 import { linkedPeriod } from '../app/components/ProfileTimeline';
 import baseline from './fixtures/officials-2026-10-18.json';
+import sourceArchives from '../app/archive/source-archives.json';
 
 test('joined source URLs render generically while nested URLs and the original record remain intact', () => {
   const urls = [
@@ -53,6 +54,26 @@ test('joined source URLs render generically while nested URLs and the original r
     assert.ok(html.includes('Original description'));
     assert.deepEqual(profile, before);
   }
+});
+
+test('an archived copy appears beside its own source, and only when we have one', () => {
+  // The last part of an article's address is its title or its number.
+  const parts = (url: string) => new URL(url).pathname.split('/').filter(part => part && part !== 'story');
+  for (const [source, archived] of Object.entries(sourceArchives)) {
+    const copy = archived.match(/^https:\/\/web\.archive\.org\/web\/\d{14}\/(https?:\/\/.+)$/)?.[1];
+    assert.ok(copy, archived);
+    assert.ok(parts(copy).includes(parts(source).at(-1)!), `${source}: the copy is of the same page`);
+  }
+  const [[source, archived]] = Object.entries(sourceArchives);
+  const profile: Official = structuredClone(baseline.profiles[0]);
+  const links = (source_url: string) => {
+    profile.saln_records = [{ ...profile.saln_records[0], source_url }];
+    const html = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(OfficialProfile, { profile })));
+    return [...html.matchAll(/href="([^"]+)"[^>]*>(Archived copy[^<]*)<\/a>/g)].map(row => [row[1], row[2]]);
+  };
+  assert.deepEqual(links(source), [[archived, 'Archived copy']]);
+  assert.deepEqual(links('https://example.org/report ' + source), [[archived, 'Archived copy 2']]);
+  assert.deepEqual(links('https://example.org/report'), []);
 });
 
 test('headings show the reporting date when it is not the December 31 year-end or a year has two entries; otherwise they stay plain', () => {

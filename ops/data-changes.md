@@ -65,6 +65,12 @@ WHERE NOT EXISTS (SELECT 1 FROM position WHERE official_id = 'sample-person' AND
 UPDATE audit_log SET note = 'Change NNNN: new position' WHERE note IS NULL;
 ```
 
+### Archived copies of news sources
+
+News pages move and disappear, so the site shows an "Archived copy" link beside a source listed in [source-archives.json](../app/archive/source-archives.json), which maps the exact address in `source_url` to its Internet Archive copy. After citing a new article, add its copy there. Open the copy first and check that it shows the cited figures: some captures are error pages, or were taken before the article was complete.
+
+Host only official documents on this site, such as Senate and House tables. Link to news articles and never copy them.
+
 ### Check for stray rows
 
 SQLite refuses a row that points to a missing official or entry only when the connection has foreign keys turned on. This must return no rows:
