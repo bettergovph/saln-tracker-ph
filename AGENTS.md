@@ -35,6 +35,8 @@ The reviewed view is always empty in that mode. To see reviewed data, run agains
 - One test file: `node --import tsx --test tests/directory.test.ts`
 - Done means `npm test`, `npm run typecheck` and `npm run build` all pass. CI runs the same three.
 - Database tests run real migrations on a temporary `file:` database. Follow that pattern instead of mocking the Archive.
+- In a new worktree with the same `package-lock.json`, copy the packages instead of running `npm ci`: `cp -Rc <checkout>/node_modules .` on macOS, which shares the disk space. A worktree holds over 500 MB of PDFs, so remove your own when its branch is merged.
+- Write long test or build output to a file and search that, rather than running the command again to see more.
 
 ## Rules the code won't tell you
 
