@@ -14,5 +14,7 @@ function hasOversizedPdf(dir: string): boolean {
  */
 export function runWorkerFirst(saln = 'public/saln') {
   const folders = readdirSync(saln, { withFileTypes: true }).filter(entry => entry.isDirectory() && !hasOversizedPdf(join(saln, entry.name))).map(entry => `/saln/${entry.name}`);
-  return ['/*', ...['/assets', '/officials', '/resource_images', ...folders].map(folder => `!${folder}/*`)];
+  // Every page load asks for these again, so they skip the Worker too.
+  const icons = ['/favicon*', '/bettergov-logo-*', '/apple-touch-icon.png', '/site.webmanifest', '/web-app-manifest-*'].map(path => `!${path}`);
+  return ['/*', ...['/assets', '/officials', '/resource_images', ...folders].map(folder => `!${folder}/*`), ...icons];
 }

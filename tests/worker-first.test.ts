@@ -9,6 +9,8 @@ test('the Worker runs first for pages and skips static folders, but not the fold
   const rules = runWorkerFirst();
   assert.ok(rules.includes('/*') && rules.includes('!/assets/*') && rules.includes('!/officials/*'));
   assert.ok(rules.includes('!/saln/acosta/*'));
+  assert.ok(rules.includes('!/favicon*') && rules.includes('!/bettergov-logo-*'));
+  assert.ok(rules.length <= 100, 'Cloudflare accepts at most 100 rules');
   assert.ok(!rules.some(rule => rule.includes('rodrigo-duterte')), 'its 2016 and 2019 PDFs are over 25 MiB, so only the Worker can serve them');
 });
 
