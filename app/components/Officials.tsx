@@ -4,7 +4,7 @@ import { RedactedFiling } from './RedactedFiling';
 import summaries from '../archive/saln-summaries.json';
 import { Fragment } from 'react';
 import { Link } from 'react-router';
-import type { OfficialsData, Official, SalnEntry } from '../db/officials.server';
+import type { ListedOfficial, Official, SalnEntry } from '../db/officials.server';
 import { salnExplorerHeading } from '../page-meta';
 import { FinancialTotals } from './FinancialTotals';
 import { formatAmount } from '../archive/financial';
@@ -21,7 +21,7 @@ const decimalFormat = new Intl.NumberFormat('en-PH', { useGrouping: false, minim
 const decimalAmount = (value: number | null) => value === null ? null : decimalFormat.format(value);
 const amount = (value: number | null) => value === null ? 'Not recorded' : formatAmount(decimalFormat.format(value));
 
-function SalnTotals({ record, row = false }: { record: SalnEntry; row?: boolean }) {
+function SalnTotals({ record, row = false }: { record: ListedOfficial['saln_records'][number]; row?: boolean }) {
   return <FinancialTotals summary={{ totalAssets: decimalAmount(record.total_assets), totalLiabilities: decimalAmount(record.total_liabilities), declaredNetWorth: decimalAmount(record.net_worth) }} row={row} />;
 }
 function sourceHref(value: string) {
@@ -54,8 +54,8 @@ function ArchivedLinks({ links }: { links: string[] }) {
 }
 
 const positionRanks = new Map([['president', 0], ['vice president', 1], ['chairman', 0], ['chairperson', 0], ['ombudsman', 0], ['commissioner', 1]]);
-function comparePositions(a: Official, b: Official) {
-  const position = (profile: Official) => (profile.position ?? '').replace(/^former\s+/i, '').trim().toLowerCase();
+function comparePositions(a: ListedOfficial, b: ListedOfficial) {
+  const position = (profile: ListedOfficial) => (profile.position ?? '').replace(/^former\s+/i, '').trim().toLowerCase();
   const first = position(a), second = position(b);
   const rank = (value: string) => positionRanks.get(value.split(',')[0].trim()) ?? 2;
   return rank(first) - rank(second) || first.localeCompare(second, 'en-PH');
@@ -63,14 +63,14 @@ function comparePositions(a: Official, b: Official) {
 
 type ExecutiveRole = 'president' | 'vice-president';
 
-function executiveRole(profile: Official): ExecutiveRole | undefined {
+function executiveRole(profile: ListedOfficial): ExecutiveRole | undefined {
   if (profile.status !== 'active' || profile.agency !== 'EXECUTIVE') return;
   const position = profile.position?.trim().toLowerCase();
   if (position === 'president') return 'president';
   if (position === 'vice president') return 'vice-president';
 }
 
-function OfficialCard({ profile, year, featured }: { profile: Official; year: string; featured?: ExecutiveRole }) {
+function OfficialCard({ profile, year, featured }: { profile: ListedOfficial; year: string; featured?: ExecutiveRole }) {
   const reportingYear = year ? Number(year) : Math.max(...profile.saln_records.map(record => record.year));
   const records = profile.saln_records.filter(record => record.year === reportingYear);
   const href = `/official/${encodeURIComponent(profile.id)}`;
@@ -97,7 +97,7 @@ function OfficialCard({ profile, year, featured }: { profile: Official; year: st
 }
 
 // Feature whoever holds each office now. An office with nobody active is left out (a vacancy), and two active holders mean the data is ambiguous, so nobody is featured.
-function featuredExecutives(profiles: Official[]) {
+function featuredExecutives(profiles: ListedOfficial[]) {
   const presidents = profiles.filter(profile => executiveRole(profile) === 'president');
   const vicePresidents = profiles.filter(profile => executiveRole(profile) === 'vice-president');
   if (presidents.length > 1 || vicePresidents.length > 1 || presidents.length + vicePresidents.length === 0) return;
@@ -105,7 +105,7 @@ function featuredExecutives(profiles: Official[]) {
 }
 
 export function OfficialsDirectory({ data, query = '', filters = { q: query, branch: '', status: '', year: '' }, options }: {
-  data: OfficialsData;
+  data: { profiles: ListedOfficial[] };
   query?: string;
   filters?: OfficialsDirectoryFilters;
   options?: OfficialsDirectoryOptions;

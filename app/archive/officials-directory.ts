@@ -1,4 +1,4 @@
-import type { Official } from '../db/officials.server';
+import type { ListedOfficial } from '../db/officials.server';
 import { searchText } from './directory';
 
 export const officialBranchNames = new Map([
@@ -41,7 +41,7 @@ export function hasOfficialsFilters(filters: OfficialsDirectoryFilters) {
   return Boolean(filters.q || filters.branch || filters.status || filters.year);
 }
 
-export function officialsDirectoryOptions(profiles: Official[]): OfficialsDirectoryOptions {
+export function officialsDirectoryOptions(profiles: ListedOfficial[]): OfficialsDirectoryOptions {
   const branch = new Map<string, string>();
   const status = new Map<string, string>();
   const years = new Set<number>();
@@ -62,7 +62,7 @@ export function officialsDirectoryOptions(profiles: Official[]): OfficialsDirect
   };
 }
 
-export function filterOfficials(profiles: Official[], filters: OfficialsDirectoryFilters) {
+export function filterOfficials(profiles: ListedOfficial[], filters: OfficialsDirectoryFilters) {
   const query = searchText(filters.q);
   return profiles.filter(profile => (
     (!filters.branch || recordedValue(profile.agency) === filters.branch)

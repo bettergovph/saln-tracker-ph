@@ -13,6 +13,8 @@ export type Official = {
   status: string | null; term_start: string | null; term_end: string | null; saln_records: SalnEntry[];
 };
 export type OfficialsData = { profiles: Official[] };
+/** What a card on Home shows. A full Official fits it too. */
+export type ListedOfficial = Omit<Official, 'saln_records'> & { saln_records: Pick<SalnEntry, 'year' | 'total_assets' | 'total_liabilities' | 'net_worth'>[] };
 
 /** Reads every official, or only those whose ID or slug is in `keys`. Null means no match, or no official tables to read. */
 export async function readOfficials(keys?: string[]): Promise<OfficialsData | null> {

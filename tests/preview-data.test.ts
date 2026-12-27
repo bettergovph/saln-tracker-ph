@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadConfigFromFile } from 'vite';
 import saved from '../data/preview/officials.json';
+import { listed } from './stored-officials';
 import { loader as home } from '../app/routes/home';
 import { loader as official } from '../app/routes/official.$slug';
 import { readOfficials } from '../app/db/officials.server';
@@ -16,14 +17,13 @@ test('the configured local preview shows all saved Home and profile records with
   try {
     const listing = await (await home(routeArgs({ request: new Request('http://localhost/'), params: {}, context: {} }, '/'))).data.records;
     assert.ok(listing.officials, 'The configured preview must load the saved public records');
-    assert.deepEqual(listing.officials.profiles, saved.profiles);
-    for (const profile of listing.officials.profiles) {
+    assert.deepEqual(listing.officials.profiles, saved.profiles.map(listed));
+    for (const profile of saved.profiles) {
       const { data: record } = await official(routeArgs({ request: new Request(`http://localhost/official/${profile.id}`), params: { slug: profile.id }, context: {} }, '/official/:slug'));
       assert.deepEqual(record.official, profile);
     }
-    const expected = structuredClone(listing.officials);
-    listing.officials.profiles[0].saln_records[0].net_worth = -123;
-    assert.deepEqual(await readOfficials(), expected);
+    (await readOfficials())!.profiles[0].saln_records[0].net_worth = -123;
+    assert.deepEqual((await readOfficials())!.profiles, saved.profiles, 'A caller cannot change the saved data');
     process.env.ARCHIVE_ENVIRONMENT = 'production';
     assert.equal(await readOfficials(), null, 'The local adapter outside preview does not serve the saved data');
   } finally {
