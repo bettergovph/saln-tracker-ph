@@ -12,8 +12,12 @@ import { serializePublicSnapshot } from '../app/archive/snapshot.server';
 import { salnExplorerHeading } from '../app/page-meta';
 import { rehearseStageOne, verifyReleaseHttp } from '../scripts/verify-release';
 
+// Two tests only read the same rehearsal, so it runs once.
+let rehearsed: ReturnType<typeof rehearseStageOne> | undefined;
+const stageOne = () => rehearsed ??= rehearseStageOne();
+
 test('release rehearsal reconciles the fixed baseline and HTTP acceptance rejects a mismatched public snapshot', async () => {
-  const result = await rehearseStageOne();
+  const result = await stageOne();
   const plan = JSON.parse(await readFile(new URL('../data/release/stage-one.json', import.meta.url), 'utf8'));
   assert.deepEqual(result.expectation, plan.expected);
   assert.equal(result.expectation.counts.people, 27); assert.equal(result.expectation.counts.sourceDocuments, 0);
@@ -53,7 +57,7 @@ test('release rehearsal verifies acquired Filing bytes on import and unchanged r
 });
 
 test('HTTP acceptance requires aliases to stay on the named deployment', async () => {
-  const rehearsal = await rehearseStageOne();
+  const rehearsal = await stageOne();
   const bytes = Buffer.from('%PDF-1.7\nSynthetic original PDF redirect check\n%%EOF\n'), sha256 = createHash('sha256').update(bytes).digest('hex');
   const filing = JSON.parse(await readFile(new URL('../data/examples/hontiveros-2024-local-verification/0002-hontiveros-2024-page-1.json', import.meta.url), 'utf8')).payload;
   const document = { ...filing.document, fileName: 'synthetic.pdf', mediaType: 'application/pdf', sha256, byteSize: bytes.length };
