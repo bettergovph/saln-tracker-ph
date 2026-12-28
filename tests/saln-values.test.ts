@@ -15,6 +15,7 @@ import Person, { loader as loadPerson } from '../app/routes/official.$slug';
 import { savedProfile, storeCapture } from './stored-officials';
 import { migrateArchive } from '../scripts/migrate';
 import baseline from './fixtures/officials-2026-10-18.json';
+import sourceArchives from '../app/archive/source-archives.json';
 
 const publicProfiles: Official[] = baseline.profiles;
 
@@ -121,6 +122,11 @@ async function checkPages(profiles: Official[]) {
         const edition = ({ 2014: 'alphabetical', 2015: 'amended', 2016: 'alphabetical', 2017: 'amended' } as Record<number, string>)[record.year];
         expectedLinks.unshift([edition ? `Open House summary · ${record.year} (${edition}) (PDF)` : 'Open House summary (PDF)', `/saln/summaries/house/${record.year}.pdf`]);
       }
+      const cited = expectedLinks.filter(([label]) => label.startsWith('View source'));
+      cited.forEach(([, href], index) => {
+        const archived = (sourceArchives as Record<string, string>)[href];
+        if (archived) expectedLinks.push([cited.length === 1 ? 'Archived copy' : `Archived copy ${index + 1}`, archived]);
+      });
       assert.deepEqual(elements(entry, 'a').map(link => [text(link.body), attribute(link.attributes, 'href')]), expectedLinks, `${label}: source links`);
       if (record.source_url) {
         const originalParagraphs = elements(entry, 'p').map(row => content(row.body));

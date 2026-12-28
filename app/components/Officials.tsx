@@ -1,4 +1,5 @@
 import filings from '../archive/redacted-filings.json';
+import sourceArchives from '../archive/source-archives.json';
 import { RedactedFiling } from './RedactedFiling';
 import summaries from '../archive/saln-summaries.json';
 import { Fragment } from 'react';
@@ -43,6 +44,13 @@ function pdfPath(href: string) {
 
 function SourceLinks({ links }: { links: string[] }) {
   return links.length ? <>{links.map((href, index) => <a key={`${index}:${href}`} className="inline-flex min-h-11 items-center font-semibold text-ed-navy underline" href={href} target="_blank" rel="noopener noreferrer" title="Opens in a new tab">{links.length === 1 ? 'View source' : `View source ${index + 1}`}</a>)}</> : <p>Source reference</p>;
+}
+
+function ArchivedLinks({ links }: { links: string[] }) {
+  return <>{links.map((href, index) => {
+    const archived = (sourceArchives as Record<string, string>)[href];
+    return archived && <a key={`${index}:${href}`} className="inline-flex min-h-11 items-center text-ed-navy underline" href={archived} target="_blank" rel="noopener noreferrer" title="Internet Archive copy. Opens in a new tab">{links.length === 1 ? 'Archived copy' : `Archived copy ${index + 1}`}</a>;
+  })}</>;
 }
 
 const positionRanks = new Map([['president', 0], ['vice president', 1], ['chairman', 0], ['chairperson', 0], ['ombudsman', 0], ['commissioner', 1]]);
@@ -220,6 +228,7 @@ export function OfficialProfile({ profile }: { profile: Official }) {
                   {previews.map(source => <Fragment key={source.src}>{previewButton(source)}</Fragment>)}
                   {copies.map(copy => <a key={copy.path} className="inline-flex min-h-11 items-center font-semibold text-ed-navy underline" href={copy.path}>Open {copy.chamber} summary{copy.label && ` · ${copy.label}`} (PDF)</a>)}
                   <SourceLinks links={links} />
+                  <ArchivedLinks links={links} />
                 </div>
                 <p className="archive-muted text-sm">{record.source_description || 'No source description recorded'}</p>
                 <p className="break-all text-xs">{record.source_url}</p>
