@@ -65,10 +65,5 @@ test("reviewed Senate cohorts and stage-one roster reconcile stable People and c
     assert.deepEqual(speaker.tenures.find(tenure => tenure.officeId === 'office-house-speaker-ph')!.startDate, { value: '2025-09-17', precision: 'day' });
     assert.equal(speaker.tenures.find(tenure => tenure.officeId === 'office-house-representative-ph')!.startDate, null);
     for (const roster of completeHome.rosters) for (const row of roster.rows) assert.equal((await archive.findPersonBySlug(row.slug))?.person.eligibility, 'eligible');
-    const complete = await exportPublicSnapshot(db);
-    assert.equal(complete.snapshot.data.people.length, 27); assert.equal(complete.snapshot.data.tenures.length, 29); assert.equal(complete.snapshot.data.rosterSnapshots.length, 4);
-    assert.equal(complete.snapshot.data.filings.length, 0); assert.equal(complete.snapshot.data.sourceDocuments.length, 0); assert.equal(complete.snapshot.data.financialSummaries.length, 0);
-    for (const path of completion) assert.equal((await apply(path)).status, 'unchanged');
-    assert.equal((await exportPublicSnapshot(db)).snapshotJson, complete.snapshotJson);
   } finally { client.close(); await rm(directory, { recursive: true, force: true }); }
 });

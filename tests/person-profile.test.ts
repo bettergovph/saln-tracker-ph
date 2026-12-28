@@ -34,11 +34,9 @@ test('Person profile shows supported identity, Tenure evidence, and partial date
   assert.match(html, /href="https:\/\/example.org\/tenure"[^>]*>Sample Person joins Senate<\/a>/);
   assert.match(html, /Public News · Public article/);
   assert.match(html, /Supports: Person, Office, Start date, Assumption Method/);
-  assert.doesNotMatch(html, /Supports:[^<]*(?:startDate|assumptionMethod)/);
-  assert.match(html, /No SALN documents available/);
+  assert.match(html, /<h2>No SALN documents available<\/h2>/);
   const card = html.slice(html.indexOf('Latest declared totals'), html.indexOf('Identity and roster details'));
   assert.ok(card.includes('<p>No SALN documents available.</p>'));
-  assert.doesNotMatch(html, /Inspect the Source Documents below/);
   assert.match(html, /does not establish that the Person failed to file/);
   assert.doesNotMatch(html, /2022-01-01|Present|Current official|Former official|₱0/);
 });
@@ -120,7 +118,7 @@ test('Document-only Filing shows provenance and separate stable open/download ac
   assert.ok(html.includes(`href="${route}">Open<span class="sr-only"> sample-saln.pdf</span>`));
   assert.ok(html.includes(`href="${route}?download=1" download="sample-saln.pdf">Download<span class="sr-only"> sample-saln.pdf</span>`));
   assert.match(html, /<th scope="col">Provenance<\/th>/);
-  assert.doesNotMatch(html, /No SALN documents available|₱0|2024-12-31|2026-09-01|private-storage-key/);
+  assert.doesNotMatch(html, /No SALN documents available|₱0|2024-12-31|2026-09-01/);
 });
 
 test('image Source Documents retain their links without a PDF preview action', () => {

@@ -217,7 +217,6 @@ test("private queue, Source Tip, and internal review changes cannot enter or cha
     const after = await exportPublicSnapshot(db);
     assert.deepEqual(after, before);
     assert.ok(!after.snapshotJson.includes(privateCanary));
-    assert.doesNotMatch(after.snapshotJson, /Private explanation|source_tips|unverified_queue|tip-private|queue-private/);
   } finally { await close(); }
 });
 

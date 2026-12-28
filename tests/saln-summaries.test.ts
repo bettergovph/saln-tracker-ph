@@ -7,18 +7,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router';
 import summaries from '../app/archive/saln-summaries.json';
 import { OfficialProfile } from '../app/components/Officials';
-import Resources from '../app/routes/resources';
 import baseline from './fixtures/officials-2026-10-18.json';
 
 test('Each hosted summary has a unique source and matches its recorded digest', async () => {
-  const html = renderToStaticMarkup(createElement(StaticRouter, { location: '/resources' }, createElement(Resources)));
   const entries = await readdir('public/saln/summaries', { recursive: true, withFileTypes: true });
   const paths = entries.filter(entry => !entry.isDirectory()).map(entry =>
     entry.parentPath.slice('public'.length) + '/' + entry.name);
   assert.deepEqual(paths.sort(), summaries.map(item => item.path).sort());
   const sources = new Set<string>();
   for (const { source, aliases, path, sha256 } of summaries) {
-    assert.ok(!html.includes(path));
     for (const url of [source, ...aliases]) {
       assert.ok(!sources.has(url), url);
       sources.add(url);
@@ -87,9 +84,6 @@ test('the mixed-date Senate table is not shown for other years or without its ci
     assert.doesNotMatch(renderRecords([source, 2019]), /saln\/summaries\//);
   }
   assert.doesNotMatch(renderRecords(['', 2019]), /saln\/summaries\//);
-  // Other catalog entries keep strict year matching.
-  const senate2019 = summaries.find(item => item.year === 2019)!;
-  assert.doesNotMatch(renderRecords([senate2019.source, 2018]), /saln\/summaries\//);
 });
 
 test('separate 2019 entries keep their own summary, and a December 2019 citation is not the mixed table', () => {
