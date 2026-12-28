@@ -8,7 +8,7 @@ import { eq } from "drizzle-orm";
 import { connectArchive } from "../app/db/client.server";
 import { writeDatabaseConfig } from "../app/db/cli";
 import { createDbArchive, importReviewedPerson } from "../app/db/people.server";
-import { people, personNames, tenureCitations } from "../app/db/schema";
+import { electoralTerms, people, personNames, tenureCitations } from "../app/db/schema";
 import { parsePartialDate, validateReviewedPerson, type ReviewedPerson } from "../app/db/validation";
 import { migrateArchive, rollbackArchive } from "../scripts/migrate";
 
@@ -49,7 +49,7 @@ test("reviewed Person is imported transactionally and read without inventing a T
     assert.equal(record?.person.eligibility, "eligible");
     assert.deepEqual(record?.tenures[0].startDate, { value: "2020", precision: "year" });
     assert.equal(record?.tenures[0].endDate, null);
-    assert.deepEqual(record?.electoralTerms[0].endDate, { value: "2026", precision: "year" });
+    assert.equal((await db.select().from(electoralTerms))[0].endDate, "2026");
     assert.deepEqual(record?.tenures[0].citations[0].publishedDate, { value: "2020-07", precision: "month" });
     assert.deepEqual(record?.filings, []);
     assert.deepEqual(record?.sourceDocuments, []);

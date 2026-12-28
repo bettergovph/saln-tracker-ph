@@ -12,7 +12,7 @@ const record: PersonRecord = {
   tenures: [{ id: 'tenure-1', personId: 'person-1', officeId: 'senator', electoralTermId: null, constituencyId: 'national', startDate: { value: '2022', precision: 'year' }, endDate: null, assumptionMethod: 'election', verificationStatus: 'verified', disputedFacts: [], citations: [{ id: 'source-1', title: 'Sample Person joins Senate', publisher: 'Public News', url: 'https://example.org/tenure', type: 'public_article', supports: ['person', 'office', 'startDate', 'assumptionMethod'], publishedDate: { value: '2022-07', precision: 'month' } }] }],
   constituencies: [{ id: 'national', name: 'National electorate', kind: 'nation', jurisdictionId: 'ph' }],
   jurisdictions: [{ id: 'ph', name: 'Philippines', kind: 'country' }],
-  electoralTerms: [], filings: [], sourceDocuments: [], financialSummaries: [],
+  filings: [], sourceDocuments: [], financialSummaries: [],
 };
 
 const render = (value: PersonRecord) => renderToStaticMarkup(createElement(PersonProfile, { record: value }));

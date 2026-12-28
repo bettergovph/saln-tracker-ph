@@ -20,7 +20,7 @@ export function loader({ request }: Route.LoaderArgs) {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const fail = (error: string, status: number) => data({ success: false as const, error, errors: {}, values: undefined }, { status, headers: privateHeaders });
+  const fail = (error: string, status: number) => data({ success: false as const, error, errors: undefined, values: undefined }, { status, headers: privateHeaders });
   if (import.meta.env?.SALN_RECOVERY) return fail('Source Tips are temporarily unavailable.', 503);
   if (request.method !== 'POST') return fail('Use the Source Tip form to submit a source.', 405);
   if (request.headers.get('Origin') !== new URL(request.url).origin) return fail('Reload the form and submit it from this site.', 403);
@@ -53,9 +53,9 @@ export default function SourceTip({ loaderData, actionData }: Route.ComponentPro
       {(failed?.error || errors && Object.keys(errors).length > 0) && <div ref={resultRef} tabIndex={-1} role="alert" className="archive-field-error">{failed?.error || 'Check the marked fields.'}</div>}
       <input type="hidden" name="personHint" value={loaderData.personHint} />
       <div className="sr-only" aria-hidden="true"><label htmlFor="tip-website">Leave this field empty</label><input id="tip-website" name="website" tabIndex={-1} autoComplete="off" /></div>
-      <TextField id="tip-url" name="sourceUrl" label="Source URL" type="url" required maxLength={2048} defaultValue={values?.sourceUrl} error={errors && 'sourceUrl' in errors ? errors.sourceUrl : undefined} hint="Link to the source page or document. Do not include access credentials." />
-      <div className="archive-field"><label htmlFor="tip-explanation">Explanation (required)</label><p className="archive-muted" id="tip-explanation-hint">Explain the Person, Office or reporting period and how you found the source.</p><textarea id="tip-explanation" name="explanation" required minLength={8} maxLength={4000} rows={5} defaultValue={values?.explanation} className="archive-input" aria-describedby={`tip-explanation-hint${errors && 'explanation' in errors ? ' tip-explanation-error' : ''}`} aria-invalid={errors && 'explanation' in errors || undefined} />{errors && 'explanation' in errors && <p id="tip-explanation-error" className="archive-field-error">{errors.explanation}</p>}</div>
-      <TextField id="tip-contact" name="contact" label="Contact information (optional)" maxLength={200} defaultValue={values?.contact} error={errors && 'contact' in errors ? errors.contact : undefined} hint="Provide an email address or another contact only if you want reviewers to contact you. It remains private." />
+      <TextField id="tip-url" name="sourceUrl" label="Source URL" type="url" required maxLength={2048} defaultValue={values?.sourceUrl} error={errors?.sourceUrl} hint="Link to the source page or document. Do not include access credentials." />
+      <div className="archive-field"><label htmlFor="tip-explanation">Explanation (required)</label><p className="archive-muted" id="tip-explanation-hint">Explain the Person, Office or reporting period and how you found the source.</p><textarea id="tip-explanation" name="explanation" required minLength={8} maxLength={4000} rows={5} defaultValue={values?.explanation} className="archive-input" aria-describedby={`tip-explanation-hint${errors?.explanation ? ' tip-explanation-error' : ''}`} aria-invalid={Boolean(errors?.explanation) || undefined} />{errors?.explanation && <p id="tip-explanation-error" className="archive-field-error">{errors.explanation}</p>}</div>
+      <TextField id="tip-contact" name="contact" label="Contact information (optional)" maxLength={200} defaultValue={values?.contact} error={errors?.contact} hint="Provide an email address or another contact only if you want reviewers to contact you. It remains private." />
       <p className="archive-muted text-sm">This form accepts URLs, not files. You do not need an account. Reviewers make any publication decision separately.</p>
       <Button type="submit" loading={loading}>Send private Source Tip</Button>
     </Form>}

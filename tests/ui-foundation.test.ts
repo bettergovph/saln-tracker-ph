@@ -47,8 +47,7 @@ async function builtStyles(html: string) {
 test('minimal advocacy borders survive the application CSS build', async () => {
   const styles = await builtStyles(render(h(Hashtags)));
   assert.equal(styles.get('font-size'), '0.875rem');
-  assert.equal(styles.get('border'), '0');
-  assert.equal(styles.get('padding-inline'), '0');
+  for (const property of styles.keys()) assert.doesNotMatch(property, /^(border|padding-(inline|left|right))/);
 });
 
 test('button variants survive the application CSS build', async () => {

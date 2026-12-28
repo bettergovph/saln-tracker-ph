@@ -1,4 +1,5 @@
-import type { Citation, Constituency, ElectoralTerm, Jurisdiction, Office, PartialDate, PersonRecord, Tenure } from "../archive/types";
+import type { Citation, Constituency, ElectoralTerm, Jurisdiction, Office, PartialDate, Tenure } from "../archive/types";
+import { bounds } from "../archive/financial";
 
 export const facts = ["person", "office", "startDate", "endDate", "assumptionMethod"] as const;
 type Data = Record<string, unknown>;
@@ -35,6 +36,8 @@ export function strings(value: unknown, path: string): string[] {
   return result;
 }
 
+export function parsePartialDate(value: string): PartialDate;
+export function parsePartialDate(value: string | null): PartialDate | null;
 export function parsePartialDate(value: string | null): PartialDate | null {
   if (value === null) return null;
   if (!/^[0-9]{4}(-[0-9]{2})?(-[0-9]{2})?$/.test(value) || value.startsWith("0000")) throw new Error(`Invalid partial date: ${value}`);
@@ -55,17 +58,31 @@ export function date(value: unknown, path: string): PartialDate | null {
 }
 
 function interval(start: PartialDate | null, end: PartialDate | null, path: string) {
-  if (!start || !end) return;
-  const earliestStart = start.value + (start.precision === "year" ? "-01-01" : start.precision === "month" ? "-01" : "");
-  const latestEnd = end.value + (end.precision === "year" ? "-12-31" : end.precision === "month" ? "-31" : "");
-  if (latestEnd < earliestStart) throw new Error(`${path} ends before it starts`);
+  if (start && end && bounds(end)[1] < bounds(start)[0]) throw new Error(`${path} ends before it starts`);
+}
+
+export function reviewStamp(value: unknown) {
+  const row = object(value, ["reviewedAt", "reviewedBy"], "review");
+  const reviewedAt = text(row.reviewedAt, "review.reviewedAt");
+  if (parsePartialDate(reviewedAt)?.precision !== "day") throw new Error("review.reviewedAt must be a calendar date");
+  return { reviewedAt, reviewedBy: text(row.reviewedBy, "review.reviewedBy") };
+}
+
+export function utcTimestamp(value: string, message: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString() !== value) throw new Error(message);
+  parsePartialDate(value.slice(0, 10));
+  return value;
+}
+
+export function publicUrl(value: unknown, path: string): string {
+  const result = text(value, path), url = new URL(result);
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error(`${path} must be a public HTTP URL`);
+  return result;
 }
 
 export function citation(value: unknown, path: string, supportedFacts: readonly string[] = facts): Citation {
   const row = object(value, ["id", "title", "url", "publisher", "type", "supports", "publishedDate"], path);
-  const url = text(row.url, `${path}.url`);
-  const parsed = new URL(url);
-  if (!["https:", "http:"].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error(`${path}.url must be a public HTTP URL`);
+  const url = publicUrl(row.url, `${path}.url`);
   const supports = strings(row.supports, `${path}.supports`);
   supports.forEach(value => choice(value, supportedFacts, `${path}.supports`));
   return {
@@ -89,14 +106,12 @@ export interface ReviewedPerson {
 
 export function validateReviewedPerson(value: unknown): ReviewedPerson {
   const root = object(value, ["review", "person", "offices", "jurisdictions", "jurisdictionRelationships", "constituencies", "electoralTerms", "tenures"], "record");
-  const review = object(root.review, ["reviewedAt", "reviewedBy"], "review");
-  const reviewedAt = text(review.reviewedAt, "review.reviewedAt");
-  if (parsePartialDate(reviewedAt)?.precision !== "day") throw new Error("review.reviewedAt must be a calendar date");
+  const review = reviewStamp(root.review);
   const person = object(root.person, ["id", "slug", "canonicalName", "nameVariants"], "person");
   const slug = text(person.slug, "person.slug");
   if (!/^[a-z0-9][a-z0-9._-]*$/.test(slug)) throw new Error("person.slug must be URL-safe");
   const result: ReviewedPerson = {
-    review: { reviewedAt, reviewedBy: text(review.reviewedBy, "review.reviewedBy") },
+    review,
     person: { id: text(person.id, "person.id"), slug, canonicalName: text(person.canonicalName, "person.canonicalName"), nameVariants: strings(person.nameVariants, "person.nameVariants") },
     jurisdictions: array(root.jurisdictions, (value, path) => {
       const row = object(value, ["id", "name", "kind"], path);

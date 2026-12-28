@@ -1,5 +1,5 @@
 import type { IdentityMatch } from "../archive/types";
-import { citation, object, parsePartialDate, strings, text, validateReviewedPerson, type ReviewedPerson } from "./validation";
+import { citation, object, publicUrl, reviewStamp, strings, text, validateReviewedPerson, type ReviewedPerson } from "./validation";
 
 export interface AliasPersonIdentity {
   person: ReviewedPerson["person"];
@@ -31,10 +31,7 @@ export function documentPath(value: unknown): string {
 
 export function validateReviewedIdentities(value: unknown): ReviewedIdentities {
   const root = object(value, ["review", "legacyPeople", "matches", "documents"], "identities");
-  const reviewRow = object(root.review, ["reviewedAt", "reviewedBy"], "review");
-  const reviewedAt = text(reviewRow.reviewedAt, "review.reviewedAt");
-  if (parsePartialDate(reviewedAt)?.precision !== "day") throw new Error("review.reviewedAt must be a calendar date");
-  const review = { reviewedAt, reviewedBy: text(reviewRow.reviewedBy, "review.reviewedBy") };
+  const review = reviewStamp(root.review);
   function rows<T>(value: unknown, parse: (value: unknown) => T, key: (value: T) => string): T[] {
     if (!Array.isArray(value)) throw new Error("Identity records must be arrays");
     const result = value.map(parse);
@@ -46,9 +43,7 @@ export function validateReviewedIdentities(value: unknown): ReviewedIdentities {
     const person = validateReviewedPerson({ review, person: entry.person, offices: [], tenures: [], jurisdictions: [], jurisdictionRelationships: [], constituencies: [], electoralTerms: [] }).person;
     const slugs = strings(entry.slugs, "legacyPeople slugs");
     if (slugs.some(slug => !/^[a-z0-9][a-z0-9._-]*$/.test(slug))) throw new Error("legacyPeople slug must be URL-safe");
-    const sourceUrl = text(entry.sourceUrl, "legacyPeople source URL");
-    const source = new URL(sourceUrl);
-    if (!["http:", "https:"].includes(source.protocol) || source.username || source.password) throw new Error("legacyPeople source must be a public HTTP URL");
+    const sourceUrl = publicUrl(entry.sourceUrl, "legacyPeople source URL");
     return { person, identifiers: strings(entry.identifiers, "legacyPeople identifiers"), slugs, sourceUrl };
   }, entry => entry.person.id);
   const matches = rows(root.matches, value => {

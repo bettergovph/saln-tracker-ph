@@ -1,6 +1,6 @@
 import type { Citation, CorrectionChanges, CorrectionTargetType } from "../archive/types";
-import { choice, citation, date, facts, object, parsePartialDate, strings, text } from "./validation";
-import { amount, publicUrl, summarySources } from "./transcription-validation";
+import { choice, citation, date, facts, object, parsePartialDate, publicUrl, reviewStamp, strings, text, utcTimestamp } from "./validation";
+import { amount, summarySources } from "./transcription-validation";
 
 const fields: Record<CorrectionTargetType, readonly string[]> = {
   person: ["canonicalName", "nameVariants"],
@@ -22,9 +22,7 @@ export interface ReviewedCorrection {
 
 export function validateReviewedCorrection(value: unknown): ReviewedCorrection {
   const input = object(value, ["review", "reason", "target", "previousCorrectionId", "changes", "citations"], "correction");
-  const review = object(input.review, ["reviewedAt", "reviewedBy"], "review");
-  const reviewedAt = text(review.reviewedAt, "review.reviewedAt");
-  if (parsePartialDate(reviewedAt)?.precision !== "day") throw new Error("review.reviewedAt must be a calendar date");
+  const review = reviewStamp(input.review), { reviewedAt } = review;
   const target = object(input.target, ["type", "id"], "target");
   const type = choice(target.type, ["person", "tenure", "filing", "source_document", "financial_summary", "secondary_report"], "target.type");
   const patch = object(input.changes, [...fields[type]], "changes");
@@ -52,20 +50,8 @@ export function validateReviewedCorrection(value: unknown): ReviewedCorrection {
         changes.disputedFacts = strings(value, path);
         changes.disputedFacts.forEach(fact => choice(fact, facts, path)); break;
       case "provenanceType": changes.provenanceType = choice(value, ["official_download", "formal_release", "preserved_copy"] as const, path); break;
-      case "originalUrl": {
-        changes.originalUrl = value === null ? null : text(value, path);
-        if (changes.originalUrl) {
-          const url = new URL(changes.originalUrl);
-          if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) throw new Error(`${path} must be a public HTTP URL`);
-        }
-        break;
-      }
-      case "archivePublicationDate": {
-        const timestamp = text(value, path);
-        if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(timestamp) || !Number.isFinite(Date.parse(timestamp)) || new Date(timestamp).toISOString() !== timestamp) throw new Error(`${path} must be a UTC ISO timestamp`);
-        parsePartialDate(timestamp.slice(0, 10));
-        changes.archivePublicationDate = timestamp; break;
-      }
+      case "originalUrl": changes.originalUrl = value === null ? null : publicUrl(value, path); break;
+      case "archivePublicationDate": changes.archivePublicationDate = utcTimestamp(text(value, path), `${path} must be a UTC ISO timestamp`); break;
     }
   }
   if (!Array.isArray(input.citations) || !input.citations.length) throw new Error("An Editorial Correction needs attributable citations");
@@ -80,7 +66,7 @@ export function validateReviewedCorrection(value: unknown): ReviewedCorrection {
     if (!citations.some(source => source.supports.includes(fact))) throw new Error(`${fact} needs dispute evidence`);
   }
   return {
-    review: { reviewedAt, reviewedBy: text(review.reviewedBy, "review.reviewedBy") },
+    review,
     reason: text(input.reason, "reason"), target: { type, id: text(target.id, "target.id") },
     previousCorrectionId: input.previousCorrectionId === null ? null : text(input.previousCorrectionId, "previousCorrectionId"),
     changes, citations,

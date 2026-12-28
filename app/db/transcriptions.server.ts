@@ -2,11 +2,11 @@ import { eq, inArray } from "drizzle-orm";
 import type { DeclaredFinancialSummary, EditorialCorrection, SecondaryReport, SourceDocument } from "../archive/types";
 import { missingRows } from "./canonical";
 import type { ArchiveReader, ArchiveWriter } from "./client.server";
-import { readEditorialCorrections } from "./corrections.server";
+import { checkSummarySources, readEditorialCorrections } from "./corrections.server";
 import { projectCorrections, requireEligiblePerson } from "./projection";
 import * as schema from "./schema";
 import { parsePartialDate } from "./validation";
-import { checkSummarySources, type ReviewedReport, type ReviewedSummary } from "./transcription-validation";
+import type { ReviewedReport, ReviewedSummary } from "./transcription-validation";
 
 export async function writeReviewedSummary(tx: ArchiveWriter, applicationId: string, record: ReviewedSummary, verifyOnly = false) {
   const [filing] = await tx.select({ personId: schema.filings.personId }).from(schema.filings).where(eq(schema.filings.id, record.summary.filingId));
@@ -35,12 +35,11 @@ export async function readFinancialSummaries(tx: ArchiveReader, filingIds: strin
   return summaries;
 }
 
-export async function readSecondaryReports(tx: ArchiveReader, personIds: string[], history?: EditorialCorrection[]): Promise<SecondaryReport[]> {
+export async function readSecondaryReports(tx: ArchiveReader, personIds: string[], history: EditorialCorrection[]): Promise<SecondaryReport[]> {
   const rows = await tx.select({ id: schema.secondaryReports.id, personId: schema.secondaryReports.personId, title: schema.secondaryReports.title, url: schema.secondaryReports.url,
     publisher: schema.secondaryReports.publisher, publishedDate: schema.secondaryReports.publishedDate, note: schema.secondaryReports.note, reviewedAt: schema.secondaryReports.reviewedAt,
   }).from(schema.secondaryReports).where(inArray(schema.secondaryReports.personId, personIds)).orderBy(schema.secondaryReports.id);
-  const corrections = history ?? await readEditorialCorrections(tx);
-  return rows.map(row => projectCorrections("secondary_report", { ...row, publishedDate: parsePartialDate(row.publishedDate) }, corrections));
+  return rows.map(row => projectCorrections("secondary_report", { ...row, publishedDate: parsePartialDate(row.publishedDate) }, history));
 }
 
 /** Exact copies share extraction progress within their Filing; acquired metadata stays immutable. */

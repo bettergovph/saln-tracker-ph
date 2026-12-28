@@ -144,7 +144,6 @@ export interface PersonRecord {
   tenures: Tenure[];
   constituencies: Constituency[];
   jurisdictions: Jurisdiction[];
-  electoralTerms: ElectoralTerm[];
   filings: Filing[];
   sourceDocuments: SourceDocument[];
   financialSummaries: DeclaredFinancialSummary[];
@@ -201,6 +200,6 @@ export interface RosterRow {
 }
 
 export interface ArchiveHome {
-  rosters: { snapshot: RosterSnapshot; rows: RosterRow[]; omittedMemberCount?: number }[];
+  rosters: { snapshot: RosterSnapshot; rows: RosterRow[]; omittedMemberCount: number }[];
   recentlyAdded: { id: string; sha256: string; fileName: string; archivePublicationDate: string; reportingDate: PartialDate; canonicalName: string; slug: string }[];
 }

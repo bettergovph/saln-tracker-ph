@@ -6,7 +6,7 @@ export function formatAmount(value: string) {
   return `${negative ? "-" : ""}₱${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${cents}`;
 }
 
-function bounds(date: PartialDate) {
+export function bounds(date: PartialDate) {
   const start = date.value + (date.precision === "year" ? "-01-01" : date.precision === "month" ? "-01" : "");
   if (date.precision === "day") return [start, start];
   if (date.precision === "year") return [start, `${date.value}-12-31`];
