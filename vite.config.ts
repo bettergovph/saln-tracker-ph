@@ -3,7 +3,6 @@ import { reactRouter } from "@react-router/dev/vite";
 import autoprefixer from "autoprefixer";
 import tailwindcss from "tailwindcss";
 import { defineConfig } from "vite";
-import tsconfigPaths from "vite-tsconfig-paths";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { runWorkerFirst } from "./cloudflare/worker-first";
 
@@ -35,7 +34,7 @@ export default defineConfig({
       plugins: [tailwindcss, autoprefixer],
     },
   },
-  plugins: [cloudflare({ viteEnvironment: { name: "ssr" }, config: { assets: { run_worker_first: runWorkerFirst() } } }), reactRouter(), tsconfigPaths()],
+  plugins: [cloudflare({ viteEnvironment: { name: "ssr" }, config: { assets: { run_worker_first: runWorkerFirst() } } }), reactRouter()],
   optimizeDeps: {
     include: ["posthog-js/react"],
   },
