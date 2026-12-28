@@ -141,3 +141,14 @@ The commands that captured and audited the old Firebase data are removed, togeth
 The site no longer reads Firebase or the saved copy of it; see [changing the default pages' data](ops/data-changes.md). A new development or staging database gets the default pages' data from a copy of the production tables, because the old Firebase collection is outdated.
 
 Current Git-held PDFs remain until the rollback deadline and complete R2 URL/recovery verification pass. Normal file removal must preserve Git history.
+
+## License
+
+SALN Tracker PH is dual-licensed, like [BetterGov.ph](https://github.com/bettergovph/bettergov#license):
+
+- **Code** is released under the [MIT License](LICENSE).
+- **Content** is published under the [Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International](https://creativecommons.org/licenses/by-nc-nd/4.0/) license (CC BY-NC-ND 4.0); see [LICENSE-CONTENT](LICENSE-CONTENT). Content means the text, data and images that make up the information on SALN Tracker PH, wherever they sit in the repository: for example the files in `data/` and `public/data/`. You may copy and share content unchanged, for non-commercial purposes, with appropriate credit. Sharing an adapted version needs separate permission.
+
+As an additional permission, you may fork this repository and share modified copies on GitHub solely to propose changes to SALN Tracker PH through pull requests. By submitting content, you confirm that you have the right to submit it, and you grant the project a perpetual, worldwide, royalty-free permission to use, edit and publish it under these licenses.
+
+Neither license covers the BetterGov.ph name and logos. Third-party material, including the Source Documents and portrait photos, keeps its own terms, as credited where it appears. Work released earlier under the MIT License alone stays available under it.

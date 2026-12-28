@@ -12,9 +12,8 @@ Before engineering work:
 
 ## Implementation entry points
 
-For product scope and evidence rules, read the [redesign brief](../codex-redesign-brief.md). The
-[implementation plan](../codex-redesign-implementation-plan.md) records the original
-delivery sequence; use the checkout and issue/PR status to determine remaining work.
+For product scope and evidence rules, read the [redesign brief](../codex-redesign-brief.md).
+Use the checkout and issue/PR status to determine remaining work.
 Tests live in `tests/`.
 
 | Task | Start here | Focused tests |
