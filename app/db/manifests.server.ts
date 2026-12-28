@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { documentStorageKey, type DocumentStorage } from "../storage/objects.server";
+import type { DocumentStorage } from "../storage/objects.server";
 import { writeArchiveTransaction, type ArchiveDatabase } from "./client.server";
 import { canonicalJson } from "./canonical";
 import { validateReviewedFiling, type ReviewedFiling } from "./filing-validation";
-import { inspectReviewedFiling, requireEligiblePerson, verifiedDocumentBytes, writeReviewedFiling } from "./filings.server";
+import { inspectReviewedFiling, verifiedDocumentBytes, writeReviewedFiling } from "./filings.server";
+import { requireEligiblePerson } from "./projection";
 import { writeReviewedPerson } from "./people.server";
 import { manifestApplications } from "./schema";
 import { choice, object, text, validateReviewedPerson, type ReviewedPerson } from "./validation";
@@ -58,8 +59,7 @@ export async function applyReviewedManifest(db: ArchiveDatabase, input: unknown,
     if (existing) verifiedDocumentBytes(manifest.payload.document, existing);
     else {
       if (previous) throw new Error("Source Document bytes are missing from an applied manifest");
-      const stored = await options.storage.put(body, manifest.payload.document.sha256, manifest.payload.document.mediaType);
-      if (stored.storageKey !== documentStorageKey(manifest.payload.document.sha256)) throw new Error("Storage returned an unexpected Source Document key");
+      await options.storage.put(body, manifest.payload.document.sha256, manifest.payload.document.mediaType);
     }
   }
   return writeArchiveTransaction(db, async tx => {
@@ -69,7 +69,7 @@ export async function applyReviewedManifest(db: ArchiveDatabase, input: unknown,
     if (manifest.kind === "person") await writeReviewedPerson(tx, manifest.payload, Boolean(existing));
     else if (manifest.kind === "filing") await writeReviewedFiling(tx, manifest.payload, Boolean(existing));
     else if (manifest.kind === "correction") await writeReviewedCorrection(tx, manifest.id, manifest.payload, Boolean(existing));
-    else if (manifest.kind === "roster") await writeReviewedRoster(tx, manifest.id, manifest.payload, Boolean(existing));
+    else if (manifest.kind === "roster") await writeReviewedRoster(tx, manifest.id, manifest.payload, digest, Boolean(existing));
     else if (manifest.kind === "summary") await writeReviewedSummary(tx, manifest.id, manifest.payload, Boolean(existing));
     else if (manifest.kind === "report") await writeReviewedReport(tx, manifest.payload, Boolean(existing));
     else {

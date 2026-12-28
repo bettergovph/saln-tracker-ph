@@ -32,14 +32,14 @@ export function ArchiveHome({ data }: { data: HomeData }) {
       return <section key={snapshot.id} aria-labelledby={`roster-${snapshot.scope}`} className="space-y-3">
       <h2 id={`roster-${snapshot.scope}`}>{scopeLabels[snapshot.scope]}</h2>
       <p className="text-sm">Officeholders as of <time dateTime={snapshot.verifiedAsOf}>{snapshot.verifiedAsOf}</time>. This list reflects the records checked on that date.</p>
-      {(omittedMemberCount ?? snapshot.members.length - rows.length) > 0 && <p className="archive-muted">Some officials are not shown while their identity or office details are being checked.</p>}
+      {omittedMemberCount > 0 && <p className="archive-muted">Some officials are not shown while their identity or office details are being checked.</p>}
       {president && vicePresident ? <div className="official-featured">
         <PersonCard person={president} featured="president" />
         <PersonCard person={vicePresident} featured="vice-president" />
       </div> : <div className="official-grid">
         {people.map(person => <PersonCard key={person.personId} person={person} />)}
       </div>}
-      <details className="text-sm"><summary className="cursor-pointer py-2 underline text-ed-navy">Sources and coverage</summary><p className="archive-muted mt-3">Officials shown: {new Set(rows.map(row => row.personId)).size}. Available records may cover only part of an office's membership. Figures reflect the officials' declarations.</p><ul className="mt-3 space-y-2">{[...new Map(snapshot.members.flatMap(member => member.citations).map(source => [source.id, source])).values()].map(source => <li key={source.id}><a href={source.url} className="underline text-ed-navy">{source.title}</a><p className="archive-muted">{source.publisher} · {source.publishedDate?.value ?? 'Publication date not established'}</p></li>)}</ul></details>
+      <details className="text-sm"><summary className="cursor-pointer py-2 underline text-ed-navy">Sources and coverage</summary><p className="archive-muted mt-3">Officials shown: {cards.size}. Available records may cover only part of an office's membership. Figures reflect the officials' declarations.</p><ul className="mt-3 space-y-2">{[...new Map(snapshot.members.flatMap(member => member.citations).map(source => [source.id, source])).values()].map(source => <li key={source.id}><a href={source.url} className="underline text-ed-navy">{source.title}</a><p className="archive-muted">{source.publisher} · {source.publishedDate?.value ?? 'Publication date not established'}</p></li>)}</ul></details>
     </section>; })}
     <section aria-labelledby="recent-documents" className="space-y-4">
       <h2 id="recent-documents">Recently Added</h2>

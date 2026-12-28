@@ -1,8 +1,7 @@
-import { createHash } from "node:crypto";
 import { and, count, desc, eq, inArray, ne, sql, type SQLWrapper } from "drizzle-orm";
 import type { ArchiveHome, Citation, RosterSnapshot } from "../archive/types";
 import type { ArchiveReader, ArchiveWriter } from "./client.server";
-import { canonicalJson, missingRows } from "./canonical";
+import { missingRows } from "./canonical";
 import { checkCitationMetadata, readEditorialCorrections } from "./corrections.server";
 import { canonicalPersonId, effectiveField, personIsEligible, projectCorrections, tenureIsVerified as publicTenure } from "./projection";
 import * as schema from "./schema";
@@ -57,7 +56,7 @@ const historicalRosterDigests = new Map([
   ['roster-senate-2026-09-21', 'c11a2221f69bc8fcda9e5635c6d564c4445e2651c36fc8e3f5642e79a625b30a'],
 ]);
 
-export async function writeReviewedRoster(tx: ArchiveWriter, id: string, record: ReviewedRoster, verifyOnly = false) {
+export async function writeReviewedRoster(tx: ArchiveWriter, id: string, record: ReviewedRoster, digest: string, verifyOnly = false) {
   if (!verifyOnly) {
     const sameTime = await tx.select({ id: schema.rosterSnapshots.id, digest: schema.manifestApplications.digest }).from(schema.rosterSnapshots)
       .leftJoin(schema.manifestApplications, eq(schema.manifestApplications.id, schema.rosterSnapshots.id))
@@ -65,7 +64,6 @@ export async function writeReviewedRoster(tx: ArchiveWriter, id: string, record:
         ? sql`substr(${schema.rosterSnapshots.reviewedAt}, 1, 10) = ${record.review.reviewedAt}`
         : eq(schema.rosterSnapshots.reviewedAt, record.review.reviewedAt)));
     if (sameTime.length) {
-      const digest = createHash('sha256').update(canonicalJson({ id, version: 1, kind: 'roster', payload: record })).digest('hex');
       if (historicalRosterDigests.get(id) !== digest || sameTime.some(row => historicalRosterDigests.get(row.id) !== row.digest)) throw new Error('A same-day replacement needs a distinct reviewed timestamp');
     }
   }

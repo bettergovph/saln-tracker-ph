@@ -1,10 +1,9 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
 
-export function EvidenceRow({ title, href, metadata, children }: {
+export function EvidenceRow({ title, href, metadata }: {
   title: string;
   href: string;
   metadata: ReactNode;
-  children?: ReactNode;
 }) {
   return (
     <article className="evidence-row">
@@ -13,7 +12,6 @@ export function EvidenceRow({ title, href, metadata, children }: {
         <h3><a href={href}>{title}</a></h3>
         <div className="archive-muted">{metadata}</div>
       </div>
-      {children && <div className="evidence-row-detail">{children}</div>}
     </article>
   );
 }

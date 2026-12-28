@@ -6,7 +6,6 @@ declare const FixedLengthStream: new (length: number) => TransformStream<Uint8Ar
 
 // Stream the original PDF, including byte ranges spanning multiple assets.
 export async function servePdf(request: Request, assets: Assets, { size, digest, chunks }: Pdf) {
-  if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
   const etag = '"' + digest + '"';
   const headers = new Headers({
     'Content-Type': 'application/pdf', 'Accept-Ranges': 'bytes', ETag: etag,

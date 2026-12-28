@@ -85,7 +85,6 @@ async function readSnapshotData(db: ArchiveDatabase) {
       supersedesFilingId: schema.filings.supersedesFilingId,
     }).from(schema.filings).where(inArray(schema.filings.personId, lineageIds)).orderBy(schema.filings.id)).map(filing => {
       const reportingDate = parsePartialDate(filing.reportingDate);
-      if (!reportingDate) throw new Error("Stored Filing has no Reporting Date");
       return projectCorrections("filing", { ...filing, personId: resolveIdentity(filing.personId, matches), reportingDate, executionDate: parsePartialDate(filing.executionDate), receiptDate: parsePartialDate(filing.receiptDate) }, corrections);
     });
     const sourceDocuments = (await tx.select({
@@ -97,7 +96,6 @@ async function readSnapshotData(db: ArchiveDatabase) {
     }).from(schema.sourceDocuments).innerJoin(schema.filings, eq(schema.filings.id, schema.sourceDocuments.filingId))
       .where(inArray(schema.filings.personId, lineageIds)).orderBy(schema.sourceDocuments.id)).map(document => {
       const acquisitionDate = parsePartialDate(document.acquisitionDate);
-      if (!acquisitionDate) throw new Error("Stored Source Document has no Acquisition Date");
       return projectCorrections("source_document", { ...document, acquisitionDate, officialReleaseDate: parsePartialDate(document.officialReleaseDate) }, corrections);
     });
     const financialSummaries = await readFinancialSummaries(tx, filings.map(row => row.id), corrections);

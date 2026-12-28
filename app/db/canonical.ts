@@ -1,9 +1,16 @@
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import type { ArchiveWriter } from "./client.server";
+
 export function canonicalJson(value: unknown): string {
   if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
   if (typeof value === "number" && Number.isFinite(value)) return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
   if (value && typeof value === "object") return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonicalJson(Reflect.get(value, key))}`).join(",")}}`;
   throw new Error("Canonical metadata must contain only JSON values");
+}
+
+export async function insertRows<T extends SQLiteTable>(tx: ArchiveWriter, table: T, rows: T["$inferInsert"][]) {
+  if (rows.length) await tx.insert(table).values(rows);
 }
 
 /** Match explicit keys only. A differing row needs a new Editorial Correction. */

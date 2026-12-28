@@ -4,20 +4,11 @@ import type { SourceDocument } from "../archive/types";
 import { documentStorageKey, type DocumentStorage } from "../storage/objects.server";
 import { readArchiveTransaction, type ArchiveDatabase, type ArchiveReader, type ArchiveWriter } from "./client.server";
 import { canonicalPersonId, personIsEligible, projectCorrections, requireEligiblePerson } from "./projection";
-export { requireEligiblePerson } from "./projection";
 import { validateReviewedFiling, type ReviewedFiling } from "./filing-validation";
 import { missingRows } from "./canonical";
 import { filings, manifestApplications, people, sourceDocuments } from "./schema";
-import { parsePartialDate } from "./validation";
-import { readEditorialCorrections } from "./corrections.server";
+import { readEditorialCorrections, sourceDocumentFromRow } from "./corrections.server";
 import { readFinancialSummaries, withTranscriptionLevels } from "./transcriptions.server";
-
-export function sourceDocumentFromRow(row: typeof sourceDocuments.$inferSelect): SourceDocument {
-  const { storageKey: _key, ...document } = row;
-  const acquisitionDate = parsePartialDate(row.acquisitionDate);
-  if (!acquisitionDate) throw new Error("Stored Source Document has no Acquisition Date");
-  return { ...document, acquisitionDate, officialReleaseDate: parsePartialDate(row.officialReleaseDate) };
-}
 
 export async function findPublicSourceDocument(db: ArchiveDatabase, sha256: string): Promise<SourceDocument | null> {
   return readArchiveTransaction(db, tx => readPublicSourceDocument(tx, sha256));

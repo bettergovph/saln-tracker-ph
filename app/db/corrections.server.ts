@@ -7,7 +7,7 @@ import { validateReviewedFiling } from "./filing-validation";
 import { projectCorrections } from "./projection";
 import * as schema from "./schema";
 import { parsePartialDate, validateReviewedPerson, validateTenureEvidence } from "./validation";
-import { checkSummarySources, validateReviewedReport, validateSummary } from "./transcription-validation";
+import { validateReviewedReport, validateSummary, type ReviewedSummary } from "./transcription-validation";
 
 export async function readEditorialCorrections(db: ArchiveReader, beforeApplicationId?: string): Promise<EditorialCorrection[]> {
   const table = schema.editorialCorrections;
@@ -29,17 +29,15 @@ type Target =
   | { type: "financial_summary"; record: DeclaredFinancialSummary }
   | { type: "secondary_report"; record: SecondaryReport };
 
-function filingRecord(row: typeof schema.filings.$inferSelect): Filing {
+export function filingRecord(row: typeof schema.filings.$inferSelect): Filing {
   const { reviewedAt: _date, reviewedBy: _reviewer, ...filing } = row;
   const reportingDate = parsePartialDate(filing.reportingDate);
-  if (!reportingDate) throw new Error("Stored Filing has no Reporting Date");
   return { ...filing, reportingDate, executionDate: parsePartialDate(filing.executionDate), receiptDate: parsePartialDate(filing.receiptDate) };
 }
 
-function documentRecord(row: typeof schema.sourceDocuments.$inferSelect): SourceDocument {
+export function sourceDocumentFromRow(row: typeof schema.sourceDocuments.$inferSelect): SourceDocument {
   const { storageKey: _key, ...document } = row;
   const acquisitionDate = parsePartialDate(row.acquisitionDate);
-  if (!acquisitionDate) throw new Error("Stored Source Document has no Acquisition Date");
   return { ...document, acquisitionDate, officialReleaseDate: parsePartialDate(row.officialReleaseDate) };
 }
 
@@ -64,7 +62,7 @@ async function loadTarget(db: ArchiveWriter, target: ReviewedCorrection["target"
     if (filing) return { type: "filing", record: filingRecord(filing) };
   } else if (target.type === "source_document") {
     const [document] = await db.select().from(schema.sourceDocuments).where(eq(schema.sourceDocuments.id, id));
-    if (document) return { type: "source_document", record: documentRecord(document) };
+    if (document) return { type: "source_document", record: sourceDocumentFromRow(document) };
   } else if (target.type === "financial_summary") {
     const [row] = await db.select().from(schema.financialSummaries).where(eq(schema.financialSummaries.id, id));
     if (row) { const { reviewedBy: _reviewer, ...record } = row; return { type: "financial_summary", record }; }
@@ -81,14 +79,19 @@ export async function checkCitationMetadata(db: ArchiveWriter, citations: Citati
   const rosters = await db.select({ citations: schema.rosterMembers.citations }).from(schema.rosterMembers);
   const existing = [
     ...originals.map(row => ({ ...row, publishedDate: parsePartialDate(row.publishedDate) })),
-    ...history.flatMap(row => row.citations).map(({ supports: _supports, ...row }) => row),
-    ...identities.flatMap(row => row.citations).map(({ supports: _supports, ...row }) => row),
-    ...rosters.flatMap(row => row.citations).map(({ supports: _supports, ...row }) => row),
-    ...citations.map(({ supports: _supports, ...row }) => row),
+    ...[...history, ...identities, ...rosters, { citations }].flatMap(row => row.citations).map(({ supports: _supports, ...row }) => row),
   ];
   for (const { supports: _supports, ...source } of citations) {
     if (existing.some(row => row.id === source.id && canonicalJson(row) !== canonicalJson(source))) throw new Error("Citation ID has different immutable metadata");
   }
+}
+
+export async function checkSummarySources(tx: ArchiveReader, summary: ReviewedSummary["summary"], reviewedAt: string, history?: EditorialCorrection[]) {
+  const ids = [...new Set(Object.values(summary.sources).map(source => source.sourceDocumentId))];
+  const documents = await tx.select({ id: schema.sourceDocuments.id, filingId: schema.sourceDocuments.filingId, acquisitionDate: schema.sourceDocuments.acquisitionDate }).from(schema.sourceDocuments).where(inArray(schema.sourceDocuments.id, ids));
+  if (documents.length !== ids.length || documents.some(document => document.filingId !== summary.filingId)) throw new Error("Every summary value needs an acquired Source Document from its own Filing");
+  const corrections = history ?? await readEditorialCorrections(tx);
+  if (documents.some(document => projectCorrections('source_document', { ...document, acquisitionDate: parsePartialDate(document.acquisitionDate)! }, corrections).acquisitionDate.value > reviewedAt)) throw new Error('Summary review precedes a Source Document Acquisition Date');
 }
 
 async function checkEffectiveRecord(db: ArchiveWriter, target: Target, patch: ReviewedCorrection, history: EditorialCorrection[], beforeApplicationId?: string) {
@@ -115,7 +118,7 @@ async function checkEffectiveRecord(db: ArchiveWriter, target: Target, patch: Re
     const [document] = await db.select().from(schema.sourceDocuments).where(eq(schema.sourceDocuments.id, original.document.id));
     if (!filing || !document) throw new Error("Correction target has no original Filing and Source Document");
     const effectiveFiling = projectCorrections("filing", filingRecord(filing), history);
-    const effectiveDocument = projectCorrections("source_document", documentRecord(document), history);
+    const effectiveDocument = projectCorrections("source_document", sourceDocumentFromRow(document), history);
     validateReviewedFiling({ review: original.review,
       filing: target.type === "filing" ? { ...effectiveFiling, ...patch.changes } : effectiveFiling,
       document: target.type === "source_document" ? { ...effectiveDocument, ...patch.changes } : effectiveDocument });
@@ -171,10 +174,7 @@ export async function writeReviewedCorrection(db: ArchiveWriter, id: string, pat
   if (!verifyOnly && !addsEvidence && !Object.keys(patch.changes).some(key => canonicalJson(Reflect.get(before, key)) !== canonicalJson(Reflect.get(patch.changes, key)))) throw new Error("Editorial Correction does not change the target or add evidence");
   await checkCitationMetadata(db, patch.citations, allHistory);
   // Replay checks cross-target chronology at application time, before later corrections.
-  let effectiveHistory = [...allHistory.filter(row => row.target.type !== patch.target.type || row.target.id !== patch.target.id), ...previousHistory];
-  if (verifyOnly) {
-    effectiveHistory = await readEditorialCorrections(db, id);
-  }
+  const effectiveHistory = verifyOnly ? await readEditorialCorrections(db, id) : allHistory;
   await checkEffectiveRecord(db, original, patch, effectiveHistory, verifyOnly ? id : undefined);
   const expected: EditorialCorrection = {
     id, target: patch.target, previousCorrectionId: patch.previousCorrectionId, revision: (head?.revision ?? 0) + 1,

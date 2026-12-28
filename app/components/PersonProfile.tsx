@@ -124,10 +124,7 @@ export function PersonProfile({ record }: { record: PersonRecord }) {
     return { year, href: `#${id}-year-${year}`, count: filings.length, preview };
   });
   const sourceTipHref = `/source-tip?person=${encodeURIComponent(person.id)}`;
-  const timeline = record.financialSummaries.flatMap(summary => {
-    const filing = record.filings.find(filing => filing.id === summary.filingId);
-    return filing ? [{ summary, filing }] : [];
-  }).sort((a, b) => a.filing.reportingDate.value < b.filing.reportingDate.value ? -1 : a.filing.reportingDate.value > b.filing.reportingDate.value ? 1 : a.filing.id < b.filing.id ? -1 : 1);
+  const timeline = record.filings.flatMap(filing => record.financialSummaries.filter(summary => summary.filingId === filing.id).map(summary => ({ summary, filing })));
   const latest = latestSummaryCandidates(timeline.map(({ summary, filing }) => ({ summary, reportingDate: filing.reportingDate })));
 
   return (
