@@ -38,7 +38,7 @@ export function Footer() {
         </div>
         <div className="site-footer-bottom">
           <p>Sources are linked on each official’s profile.</p>
-          <p>SALN Tracker PH · <a href={`${repository}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">MIT code license</a></p>
+          <p>SALN Tracker PH · <a href={`${repository}#license`} target="_blank" rel="noopener noreferrer">CC BY-NC-ND 4.0 · MIT</a></p>
         </div>
       </div>
     </footer>
