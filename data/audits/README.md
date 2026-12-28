@@ -4,17 +4,15 @@ This audit is separate from the canonical Archive and the Public Data Snapshot. 
 
 ## Capture
 
-Run `npm run archive:capture-firebase` with Application Default Credentials that can read Firestore in `saln-tracker-ph`. This exports the complete current document tree in the default database at one fixed read time. The existing Firebase Admin client iterates all collection and document pages, including subcollections under missing parent documents. No field mask is used. Raw protocol values retain int64 strings, timestamps, references, bytes and special doubles. No Firestore mutation API is called.
+The capture and audit commands were removed on 27 December 2026. [The Firebase copy](../../ops/firebase-migration.md) says how to restore them.
 
-The exporter uses the native [collection-ID API](https://firebase.google.com/docs/firestore/reference/rest/v1/projects.databases.documents/listCollectionIds) and [document-list API](https://firebase.google.com/docs/firestore/reference/rest/v1/projects.databases.documents/list). `showMissing` keeps missing parents reachable. Both APIs use the same read time. If any page fails, no complete capture marker is published.
+The saved audit used two unrestricted server reads of the public `officials` collection that the old app used. Both reads had the same data digest. This covers the complete collection, including all fields and nested SALN arrays, but no other collections or subcollections.
 
-`npm run archive:capture-firebase -- public_reader` is an explicit limited alternative. It performs two unrestricted server reads of the public `officials` collection used by the old app. SDK snapshots are preserved, reconstructed and compared with type-tagged observed values. Both reads must have the same data digest. This captures the complete observed application collection, including all fields and nested SALN arrays. It does not enumerate other collections or subcollections.
-
-Raw captures and their checksummed provenance remain under ignored `.data/firebase-audit/`; captures made before 26 December 2026 are in `.data/legacy-audit/`. They are non-canonical audit artifacts. The administrative document-tree export is also an audit export, not a Google-managed backup. Neither mode exports rules, indexes, storage, other databases, deleted records or history.
+Raw captures and their checksummed provenance remain under ignored `.data/firebase-audit/`; captures made before 26 December 2026 are in `.data/legacy-audit/`. They are non-canonical audit artifacts. They hold no rules, indexes, storage, other databases, deleted records or history.
 
 ## Public report
 
-Run `npm run archive:audit-firebase -- <capture-directory> <public-report-directory> [reviewed-snapshot.json]`. The command verifies capture file hashes, sizes, counts and scope. It streams every repository PDF to inventory its path, size, checksum and file header. A new report is written without overwriting an earlier report.
+The audit verified capture file hashes, sizes, counts and scope. It inventoried the path, size, checksum and file header of every repository PDF.
 
 The report contains only selected audit fields. Raw records, names not already reviewed, contact details, external source URLs, amounts, generic statuses and inferred dates are excluded. Candidate Person and reporting-period associations remain explicit review inputs. Unknown identity keys and malformed SALN arrays enter a separate document review queue.
 

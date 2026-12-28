@@ -7,19 +7,6 @@ Sitemap: https://saln.bettergov.ph/sitemap.xml
 # Crawl-delay for polite crawling
 Crawl-delay: 1
 
-# Allow common SEO bots
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
 # Block common spam bots
 User-agent: SemrushBot
 Disallow: /

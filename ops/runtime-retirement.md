@@ -4,8 +4,6 @@ This PR prepares the redesigned Turso runtime and can merge with the redesign st
 
 The public app now uses Turso by default, requires a named database and has no Firebase fallback. The Firebase runtime adapter, browser initialization, old presentation types, Firestore migration writer and deployment configuration/commands are removed. The development-only capture and audit commands and both Firebase SDK packages are removed too; the [record of the Firebase copy](firebase-migration.md) says how to restore them.
 
-Before deployment, verify the built public server/client contain no Firebase modules or calls. Record the previous production revision and the rollback deadline in the deployment report. Repeat build, typecheck, tests, route checks and browser network observation after deploying the accepted cleanup SHA. Removing code does not delete Firestore data; any remote deletion is a separate user decision.
-
 ## Document removal plan
 
 Copy the [template](../data/release/document-retirement.example.json) to a private ignored file. Supply the successful production reference, expired rollback deadline, recovery commit containing exact document bytes, current production commit/snapshot, and **one reviewed Source Document mapping for every tracked original PDF**.

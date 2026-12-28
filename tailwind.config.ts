@@ -10,5 +10,4 @@ export default {
       maxWidth: { page: '90rem' },
     },
   },
-  plugins: [],
 } satisfies Config;

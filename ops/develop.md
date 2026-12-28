@@ -2,8 +2,6 @@
 
 > **Status, 2026-12-12:** The redesign was released to `main` on 2026-12-08 (PR #92), and merging to `main` now deploys production. Issues #64 and #65 are closed. The paragraph below records the state before that release; the procedures remain the reference for staging.
 
-Preparation only. The remote `develop` branch exists. The stacked PRs have not been merged. No staging Turso database, R2 bucket, private Source Tips destination or deployed revision is claimed as verified by this PR. Issue #64 stays open until its live criteria pass.
-
 Workers Builds builds `main` as production and every other branch, including `develop`, as a non-production branch preview (see `ops/cloudflare.md`). `npm run build:develop` runs `scripts/develop-preflight.ts` before the build. The preflight reads `WORKERS_CI=1` and `WORKERS_CI_BRANCH`, skips the `main` branch and local builds, and does not restrict other branch names. When a non-production build explicitly sets `ARCHIVE_ENVIRONMENT=staging`, it validates the staging targets and credentials below.
 
 TODO: confirm. The repository does not show which build command the Cloudflare dashboard uses for `develop`. `ops/cloudflare.md` lists `npm run build:recovery` or `npm run build`, neither of which runs the preflight. Cloudflare's per-branch variable scoping for staging, or the need for a separate staging Worker, is also unverified.
@@ -31,7 +29,6 @@ Record the actual Worker name, branch preview URL, Worker version ID, deployed c
 | `SOURCE_TIPS_RATE_LIMIT_SECRET` | Separate server-only random key, at least 32 characters, for private client rate limits | Worker variable/secret and build variable |
 | `STAGING_TURSO_HOST`, `STAGING_SOURCE_TIPS_HOST` | Hosts from the reviewed staging inventory, including any custom port and matching the corresponding URLs | Build variable |
 | `STAGING_R2_ENDPOINT`, `STAGING_R2_BUCKET` | Endpoint and bucket from the reviewed staging inventory, matching the runtime values | Build variable |
-| `VITE_SITE_URL` | Develop branch URL, never production's URL | Build variable |
 
 Database URLs use HTTPS or libSQL at the root path without query parameters or fragments. Omit the default TLS port 443 from the reviewed host values. Include any custom port in both the reviewed host and its database URL. URL parameters cannot supply credentials or override TLS settings.
 
