@@ -1,4 +1,4 @@
-const origin = 'https://saln.bettergov.ph';
+export const origin = 'https://saln.bettergov.ph';
 const image = `${origin}/saln-tracker-ph.png`;
 const imageAlt = 'SALN Tracker PH — Public officials and their SALNs. saln.bettergov.ph · BetterGov.ph';
 
