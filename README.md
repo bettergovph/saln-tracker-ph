@@ -141,3 +141,7 @@ The commands that captured and audited the old Firebase data are removed, togeth
 The site no longer reads Firebase or the saved copy of it; see [changing the default pages' data](ops/data-changes.md). A new development or staging database gets the default pages' data from a copy of the production tables, because the old Firebase collection is outdated.
 
 Current Git-held PDFs remain until the rollback deadline and complete R2 URL/recovery verification pass. Normal file removal must preserve Git history.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The license does not cover the BetterGov.ph name or logo, the Source Documents, or the portrait photos, which are credited where they appear.
