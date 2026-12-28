@@ -11,6 +11,7 @@ export default [
   route("source-tip", "routes/source-tip.tsx"),
   route("design", "routes/design.tsx"),
   route("data/:file", "routes/data.$file.ts"),
+  route("sitemap.xml", "routes/sitemap.ts"),
   route("ping", "routes/ping.tsx"), // Ping endpoint for monitoring
   route("*", "routes/$.tsx") // Catch-all route for 404
 ] satisfies RouteConfig;

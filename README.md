@@ -19,7 +19,7 @@ Open http://localhost:5177. The app reads the hosted Turso Archive named in `.en
 
 Migration preserves all existing records as-is. Editorial review does not block copying or displaying them. The hosted database must contain both the default pages' tables and the reviewed Archive tables before release acceptance. Home and the original profile URLs read `official`, `position`, `saln`, `asset` and `liability`, which were first filled from the preserved Firebase capture with its original totals, entries, items, dates and source links, and have changed since only through data changes. [Changing the default pages' data](ops/data-changes.md) describes these tables and their audit log. Home provides search and position groups; `/people` redirects there. These pages use ordinary SALN wording without migration labels or a data-mode switch.
 
-Secondary document views remain available through `/?view=reviewed`, `/people?view=reviewed` and `/official/<slug>?view=reviewed` for direct links and acceptance checks. They use the same SALN Tracker branding. `/data/archive.json` remains the reviewed Public Data Snapshot. Databases with an empty `official` table keep the document view. The local demo uses `.data/objects` for acquired PDF and scan bytes and a separate local database for private Source Tips. These files and credentials are not included in the PRs. Deployment credentials and R2 storage remain separate configuration.
+Secondary document views remain available through `/?view=reviewed`, `/people?view=reviewed` and `/official/<slug>?view=reviewed` for direct links and acceptance checks. They use the same SALN Tracker branding. `/data/archive.json` remains the reviewed Public Data Snapshot. Databases with an empty `official` table keep the document view. The local demo uses `.data/objects` for acquired PDF and scan bytes. The Source Tip form is unavailable there, because the dev server cannot open a local database file. These files and credentials are not included in the PRs. Deployment credentials and R2 storage remain separate configuration.
 
 To run the app without a database token, use the bundled copy of the public records, saved on 18 October 2026:
 
@@ -30,7 +30,7 @@ npm run dev
 
 The dev server runs in the Workers runtime, which reads settings from `.dev.vars` (or `.env` when there is no `.dev.vars`), not from the shell. Both files are ignored by Git.
 
-Home and the original profile URLs show that copy; the reviewed views are empty. With `ARCHIVE_ADAPTER=local` alone, every view is empty. Use a `file:` database only for isolated imports and tests, as described below.
+Home and the original profile URLs show that copy; the reviewed views are empty. With `ARCHIVE_ADAPTER=local` alone, every view is empty. Use a `file:` database only for isolated imports and tests, as [described below](#local-reviewed-archive).
 
 ## Project documentation
 
@@ -75,7 +75,19 @@ The public app requires a named Turso/libSQL Archive. Normal development uses th
 npm ci
 npm run archive:migrate
 npm run archive:import-person -- data/reviewed/0001-ferdinand-marcos-jr.json
-ARCHIVE_ADAPTER=turso TURSO_DATABASE_URL=file:.data/archive.db npm run dev
+```
+
+The dev server cannot open a database file. To see the import in the app, serve the file with the [Turso CLI](https://docs.turso.tech/cli/installation) and leave this running:
+
+```bash
+turso dev --db-file .data/archive.db --port 8787
+```
+
+Then point `.dev.vars` at it in a second terminal. This replaces an existing `.dev.vars`:
+
+```bash
+printf 'ARCHIVE_ADAPTER=turso\nTURSO_DATABASE_URL=http://127.0.0.1:8787\n' > .dev.vars
+npm run dev
 ```
 
 Open `/official/ferdinand-marcos-jr?view=reviewed`. The profile shows cited Tenure evidence and the no-document state. The reviewed manifest does not establish a current Roster Snapshot or import SALN values from the default pages. Browse reviewed identities at `/people?view=reviewed`; filters stay in the URL.
@@ -88,8 +100,9 @@ To add a reviewed Document-only Filing after its Person is imported:
 
 ```bash
 ARCHIVE_STORAGE=local ARCHIVE_OBJECT_DIR=.data/objects npm run archive:import-filing -- reviewed-filing.json source-file
-ARCHIVE_ADAPTER=turso TURSO_DATABASE_URL=file:.data/archive.db ARCHIVE_STORAGE=local ARCHIVE_OBJECT_DIR=.data/objects npm run dev
 ```
+
+The dev server setup above lists the Filing. Its document does not open there, because the dev server cannot read local files.
 
 The manifest identifies the Filing, exact Filer Name, Reporting Date, provenance, SHA-256, byte size, and separate source dates. PDF, JPEG, and PNG originals are supported. Do not convert released scans into a new file and call it an original. The CLI validates bytes before storage and writes metadata in one transaction. A failed database write can leave an unlisted object; the public route serves only documents linked to an eligible Person. Existing evidence is never overwritten.
 
