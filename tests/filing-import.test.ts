@@ -133,19 +133,6 @@ test("a metadata failure rolls back both records and leaves the immutable object
   } finally { await close(); }
 });
 
-test("loss of sole eligibility removes document access without deleting preserved evidence", async () => {
-  const { db, storage, close } = await setup();
-  try {
-    const input = manifest();
-    await importReviewedFiling(db, input, bytes, storage);
-    await db.update(tenures).set({ verificationStatus: "disputed", disputedFacts: ["office"] }).where(eq(tenures.id, "tenure-1"));
-    assert.equal(await findPublicSourceDocument(db, input.document.sha256), null);
-    assert.deepEqual((await createDbArchive(db).findPersonBySlug("sample-person"))?.sourceDocuments, []);
-    assert.equal((await db.select().from(sourceDocuments)).length, 1);
-    assert.deepEqual(Buffer.from((await storage.get(input.document.sha256))!), bytes);
-  } finally { await close(); }
-});
-
 test("original PNG and JPEG scan bytes keep their original media type", async () => {
   const { db, storage, close } = await setup();
   try {

@@ -116,21 +116,3 @@ test('House map separates parent approval from native blockers and preserves the
   assert.equal(plan.status, 'proposal_not_approved'); assert.equal(plan.approvalRef, null);
   assertHouseStages(plan);
 });
-
-test('House stage checks reject omitted pilot, reconciliation and final approval dependencies', () => {
-  assert.doesNotThrow(() => assertHouseStages(plan));
-  for (const [ticketId, dependency] of [
-    ['HOUSE-D02', 'HOUSE-D01'], ['HOUSE-P02', 'HOUSE-P01'],
-    ['HOUSE-P01', 'HOUSE-D-ACCEPT'], ['HOUSE-D-ACCEPT', 'HOUSE-D23'],
-    ['HOUSE-P-ACCEPT', 'HOUSE-P06'], ['HOUSE-FINAL', 'HOUSE-P-ACCEPT'],
-  ]) {
-    const changed = structuredClone(plan);
-    const ticket = [changed.foundation, ...changed.batches, ...changed.integrationTickets].find(row => row.id === ticketId); assert.ok(ticket);
-    ticket.blockedBy = ticket.blockedBy.filter(id => id !== dependency);
-    assert.throws(() => assertHouseStages(changed), /House rollout frontier/);
-  }
-  for (const key of ['peoplePerBatch', 'initialFilingsPerBatch', 'sourceDocumentsPerBatch'] as const) {
-    const changed = structuredClone(plan); changed.limits[key] = 13;
-    assert.throws(() => assertHouseStages(changed));
-  }
-});

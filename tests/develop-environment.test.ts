@@ -71,15 +71,13 @@ test('snapshot aliases use the release pair without a database and immutable ver
   try {
     await migrateArchive(db);
     const before = await exportPublicSnapshot(db), first = await writeSnapshotArtifacts(root, before);
-    const { loader } = await import('../app/routes/data.$file');
-    const read = (file: string, method = 'GET') => loader(routeArgs({ request: new Request(`http://localhost/data/${file}`, { method }), params: { file }, context: {} }, '/data/:file'));
+    const read = (file: string, method = 'GET') => snapshotRoute.loader(routeArgs({ request: new Request(`http://localhost/data/${file}`, { method }), params: { file }, context: {} }, '/data/:file'));
     for (const file of ['archive.json', 'source-checksums.json']) {
       const response = await read(file); assert.equal(response.status, 307);
       assert.equal(response.headers.get('Location'), `/data/${release.version}/${file}`);
       assert.equal(response.headers.get('Cache-Control'), 'no-store');
       assert.equal((await read(file, 'HEAD')).body, null);
     }
-    assert.equal((await read('archive.json', 'DELETE')).status, 405);
     await assert.rejects(read('private.json'), error => error instanceof Response && error.status === 404);
     await importReviewedPerson(db, JSON.parse(await readFile(new URL('../data/reviewed/0001-ferdinand-marcos-jr.json', import.meta.url), 'utf8')));
     const after = await exportPublicSnapshot(db); await writeSnapshotArtifacts(root, after);

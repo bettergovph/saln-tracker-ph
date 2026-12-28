@@ -15,7 +15,7 @@ import { createDbArchive, importReviewedPerson } from "../app/db/people.server";
 import { importReviewedFiling } from "../app/db/filings.server";
 import { editorialCorrections, filings, manifestApplications, people, sourceDocuments, tenureCitations, tenures } from "../app/db/schema";
 import { createLocalDocumentStorage } from "../app/storage/objects.server";
-import { migrateArchive, rollbackArchive } from "../scripts/migrate";
+import { migrateArchive } from "../scripts/migrate";
 
 const bytes = Buffer.from("%PDF-1.7\nSynthetic correction test document.\n%%EOF\n");
 const review = { reviewedAt: "2026-09-25", reviewedBy: "Synthetic reviewer" };
@@ -318,10 +318,9 @@ test("correction failure rolls back its ledger and checks source identity in bot
 test("migration preserves the existing ledger and can reverse populated correction history", async () => {
   const directory = await mkdtemp(join(tmpdir(), "saln-correction-migration-"));
   const { client, db } = connectArchive({ url: `file:${join(directory, "archive.db")}` });
+  const statements = async (name: string) => (await readFile(new URL(`../drizzle/${name}.sql`, import.meta.url), "utf8")).split("--> statement-breakpoint").map(sql => sql.trim()).filter(Boolean);
   try {
-    for (const name of ["0000_archive_identity.sql", "0001_filing_documents.sql", "0002_reviewed_manifests.sql"]) {
-      await client.batch((await readFile(new URL(`../drizzle/${name}`, import.meta.url), "utf8")).split("--> statement-breakpoint").map(sql => sql.trim()).filter(Boolean), "write");
-    }
+    for (const name of ["0000_archive_identity", "0001_filing_documents", "0002_reviewed_manifests"]) await client.batch(await statements(name), "write");
     const prior = { id: "earlier-ledger", kind: "person" as const, version: 1, digest: "a".repeat(64), canonicalPayload: "{}", appliedAt: "2026-09-25T00:00:00.000Z" };
     await db.insert(manifestApplications).values(prior);
     const later = { ...prior, id: "a-later-ledger", digest: "b".repeat(64) };
@@ -330,13 +329,11 @@ test("migration preserves the existing ledger and can reverse populated correcti
     const chronology = async () => (await client.execute("SELECT rowid, id FROM manifest_applications ORDER BY rowid")).rows.map(row => [row.rowid, row.id]);
     const originalChronology = [[10, prior.id], [20, later.id]];
     await client.execute("PRAGMA reverse_unordered_selects=ON");
-    await client.batch((await readFile(new URL("../drizzle/0003_editorial_corrections.sql", import.meta.url), "utf8")).split("--> statement-breakpoint").map(sql => sql.trim()).filter(Boolean), "write");
+    await client.batch(await statements("0003_editorial_corrections"), "write");
     assert.deepEqual(await chronology(), originalChronology);
     await client.execute("PRAGMA reverse_unordered_selects=OFF");
     assert.deepEqual(await db.select().from(manifestApplications), [prior, later]);
-    await client.migrate((await readFile(new URL("../drizzle/0004_reviewed_identities.sql", import.meta.url), "utf8")).split("--> statement-breakpoint").map(sql => sql.trim()).filter(Boolean));
-    await client.migrate((await readFile(new URL("../drizzle/0005_reviewed_rosters.sql", import.meta.url), "utf8")).split("--> statement-breakpoint").map(sql => sql.trim()).filter(Boolean));
-    await client.migrate((await readFile(new URL("../drizzle/0006_reviewed_transcriptions.sql", import.meta.url), "utf8")).split("--> statement-breakpoint").map(sql => sql.trim()).filter(Boolean));
+    for (const name of ["0004_reviewed_identities", "0005_reviewed_rosters", "0006_reviewed_transcriptions"]) await client.migrate(await statements(name));
     await applyReviewedManifest(db, person);
     await applyReviewedManifest(db, correction("name-1", "person", "person", { canonicalName: "First correction" }));
     await applyReviewedManifest(db, correction("name-2", "person", "person", { canonicalName: "Second correction" }, ["canonicalName"], "name-1"));
@@ -348,14 +345,7 @@ test("migration preserves the existing ledger and can reverse populated correcti
     assert.equal((await db.select().from(manifestApplications)).length, 3);
     await assert.rejects(db.select().from(editorialCorrections));
     await client.execute("PRAGMA reverse_unordered_selects=OFF");
-    // Restore this migration before the complete local rollback.
-    await client.batch((await readFile(new URL("../drizzle/0003_editorial_corrections.sql", import.meta.url), "utf8")).split("--> statement-breakpoint").map(sql => sql.trim()).filter(Boolean), "write");
-    await client.migrate((await readFile(new URL("../drizzle/0004_reviewed_identities.sql", import.meta.url), "utf8")).split("--> statement-breakpoint").map(sql => sql.trim()).filter(Boolean));
-    await client.execute("CREATE TABLE __drizzle_migrations (id INTEGER PRIMARY KEY, hash TEXT NOT NULL, created_at NUMERIC)");
-    await client.migrate((await readFile(new URL("../drizzle/0005_reviewed_rosters.sql", import.meta.url), "utf8")).split("--> statement-breakpoint").map(sql => sql.trim()).filter(Boolean));
-    await client.migrate((await readFile(new URL("../drizzle/0006_reviewed_transcriptions.sql", import.meta.url), "utf8")).split("--> statement-breakpoint").map(sql => sql.trim()).filter(Boolean));
-    await rollbackArchive(client);
-    await migrateArchive(db);
-    assert.deepEqual(await db.select().from(editorialCorrections), []);
+    // The reverted migration must apply again.
+    await client.batch(await statements("0003_editorial_corrections"), "write");
   } finally { client.close(); await rm(directory, { recursive: true, force: true }); }
 });

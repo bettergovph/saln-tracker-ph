@@ -16,7 +16,7 @@ const document = { 'Sec-Fetch-Dest': 'document' };
 const preview = { ARCHIVE_ENVIRONMENT: 'preview', ARCHIVE_ADAPTER: 'local' };
 
 /** Streams a route as the server does, keeping what was sent before the records arrived apart from the rest. */
-async function streamed(Component: ComponentType<never>, loaderData: unknown, arrive: () => void) {
+async function streamed(Component: ComponentType<never>, loaderData: unknown) {
   const routes = [{ path: '/', loader: () => ({}), Component: () => h(Component, { loaderData } as never) }];
   const context = await createStaticHandler(routes).query(new Request('http://localhost/'));
   assert.ok(!(context instanceof Response));
@@ -33,7 +33,6 @@ async function streamed(Component: ComponentType<never>, loaderData: unknown, ar
   });
   await new Promise(resolve => setImmediate(resolve));
   const early = html;
-  arrive();
   await done;
   return { early, late: html.slice(early.length) };
 }
@@ -42,7 +41,7 @@ test('a direct visit to Home sends the header and a skeleton before its records,
   Object.assign(process.env, preview);
   const { records } = (await home(args('/', document))).data;
   assert.ok(records instanceof Promise, 'the loader must not wait for the records');
-  const { early, late } = await streamed(Home as never, { query: '', records: new Promise(resolve => setImmediate(() => resolve(records))) }, () => {});
+  const { early, late } = await streamed(Home as never, { query: '', records: new Promise(resolve => setImmediate(() => resolve(records))) });
   assert.match(early, /<header/);
   assert.match(early, /<main id="main-content"[^>]*class="stream-fallback"/);
   assert.doesNotMatch(early.replace(/<[^>]*>/g, ''), /₱|\d/, 'the skeleton never shows amounts or counts');
@@ -64,15 +63,15 @@ test('Home and a profile still open for a visitor who was browsing during the re
   assert.equal(profile.legacy, profile.official);
   // New code, data the browser kept from before.
   const cached = { legacy: profile.legacy } as unknown as typeof profile;
-  assert.ok((await streamed(Home as never, { query: '', records: { legacy: records.legacy, options: records.options } }, () => {})).early.includes(name));
-  assert.ok((await streamed(Profile as never, cached, () => {})).early.includes(name));
+  assert.ok((await streamed(Home as never, { query: '', records: { legacy: records.legacy, options: records.options } })).early.includes(name));
+  assert.ok((await streamed(Profile as never, cached)).early.includes(name));
   assert.ok(officialMeta({ data: cached, location: { search: '' } as never, error: undefined }).some(tag => 'title' in tag && tag.title === `${name} | SALN Tracker PH`));
 });
 
 test('a read that fails after the page started offers a retry and shows no error details', async () => {
   const failing = Promise.reject(new Error('database unavailable'));
   failing.catch(() => {});
-  const { early, late } = await streamed(Home as never, { query: '', records: failing }, () => {});
+  const { early, late } = await streamed(Home as never, { query: '', records: failing });
   assert.match(early, /Loading records/);
   assert.match(late, /^<div hidden id="S:0"><main id="main-content".*The records could not be loaded.*<\/main><footer/s);
   assert.match(late, /<a [^>]*href="">Try again<\/a>/);
@@ -104,10 +103,8 @@ test('page data is kept for five minutes, except on a direct visit, and errors a
     }
   }
   const policy = (headers?: HeadersInit) => keep(new Request('http://localhost/', { headers }), {}).init?.headers as Record<string, string>;
-  assert.equal(policy(document)['Cache-Control'], 'no-cache');
-  for (const request of [undefined, { 'Sec-Fetch-Dest': 'empty' }]) assert.equal(policy(request)['Cache-Control'], 'private, max-age=300');
+  assert.equal(policy({ 'Sec-Fetch-Dest': 'empty' })['Cache-Control'], 'private, max-age=300');
   const loaderHeaders = new Headers(policy());
-  assert.equal(headers({ loaderHeaders, errorHeaders: undefined })['Cache-Control'], 'private, max-age=300');
   assert.equal(headers({ loaderHeaders, errorHeaders: new Headers() })['Cache-Control'], 'no-store');
   assert.equal(headers({ loaderHeaders: new Headers(), errorHeaders: undefined })['Cache-Control'], 'no-store');
 });

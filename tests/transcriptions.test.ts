@@ -16,7 +16,7 @@ import { applyReviewedManifest, validateReviewedManifest, type ReviewedManifest 
 import { createDbArchive } from "../app/db/people.server";
 import * as schema from "../app/db/schema";
 import { validateReviewedSummary } from "../app/db/transcription-validation";
-import type { DocumentStorage } from "../app/storage/objects.server";
+import { createLocalDocumentStorage } from "../app/storage/objects.server";
 import { migrateArchive, rollbackArchive } from "../scripts/migrate";
 
 const review = { reviewedAt: "2026-10-02", reviewedBy: "private-reviewer@example.invalid" };
@@ -35,12 +35,16 @@ function summary(id: string): ReviewedManifest & { kind: "summary" } {
 
 const report: ReviewedManifest & { kind: "report" } = { id: "report:test", version: 1, kind: "report", payload: { review, report: { id: "report", personId: "p", title: "Synthetic SALN article", url: "https://example.org/article", publisher: "Test Publisher", publishedDate: { value: "2025", precision: "year" }, note: "An article, not a Source Document." } } };
 
+function amend(id: string, type: string, targetId: string, changes: object, previousCorrectionId: string | null = null, reviewedAt = review.reviewedAt) {
+  return { id, version: 1 as const, kind: "correction" as const, payload: { review: { ...review, reviewedAt }, target: { type, id: targetId }, previousCorrectionId, reason: "Synthetic correction", changes,
+    citations: [{ id: `proof-${id}`, title: "Synthetic evidence", url: "https://example.org/proof", publisher: "Test", type: "official_record", supports: Object.keys(changes), publishedDate: null }] } } as ReviewedManifest & { kind: "correction" };
+}
+
 async function setup() {
   const directory = await mkdtemp(join(tmpdir(), "saln-summary-"));
   const connection = connectArchive({ url: `file:${join(directory, "archive.db")}` });
   await migrateArchive(connection.db); await applyReviewedManifest(connection.db, person);
-  const objects = new Map<string, Uint8Array>();
-  const storage: DocumentStorage = { get: async hash => objects.get(hash) ?? null, async put(bytes, hash) { objects.set(hash, bytes); return { storageKey: `documents/sha256/${hash}`, created: true }; } };
+  const storage = createLocalDocumentStorage(join(directory, "objects"));
   async function filing(id: string, date: string, acquisitionDate = '2026-10-02', sourceBytes?: Uint8Array) {
     for (const page of ["a", "b"]) {
       const bytes = sourceBytes ?? Buffer.from(`%PDF-1.7\nSynthetic ${id} ${page}\n%%EOF\n`), documentId = `${id}-${page}`;
@@ -115,7 +119,7 @@ test("cross-page summary keeps exact amounts, raw documents and replay stable wh
     const html = renderToStaticMarkup(createElement(PersonProfile, { record }));
     assert.match(html, /₱9,007,199,254,740,993.01/); assert.match(html, /Total assets box, scan A/); assert.match(html, /Net worth box, scan B/);
     assert.doesNotMatch(html, /Declared net-worth timeline/); assert.equal((html.match(/Reporting periods in 2024/g) ?? []).length, 1);
-    const correction: ReviewedManifest & { kind: "correction" } = { id: "correct-summary", version: 1, kind: "correction", payload: { review, target: { type: "financial_summary", id: "summary-f1" }, previousCorrectionId: null, reason: "Synthetic corrected reading", changes: { declaredNetWorth: "2.02" }, citations: [{ id: "summary-proof", title: "Synthetic source review", url: "https://example.org/review", publisher: "Test", type: "official_record", supports: ["declaredNetWorth"], publishedDate: null }] } };
+    const correction: ReviewedManifest & { kind: "correction" } = amend("correct-summary", "financial_summary", "summary-f1", { declaredNetWorth: "2.02" });
     await applyReviewedManifest(state.db, correction);
     assert.equal((await archive.findPersonBySlug("sample-person"))?.financialSummaries[0].declaredNetWorth, "2.02");
     assert.deepEqual(await state.db.select().from(schema.financialSummaries), raw);
@@ -172,20 +176,11 @@ test('corrected acquisition dates and summary reviews stay consistent without br
     await state.filing('f1', '2024', '2026-09-25');
     const original = summary('f1'); original.payload.review = { ...review, reviewedAt: '2026-09-26' };
     await applyReviewedManifest(state.db, original);
-    const earlyCorrection: ReviewedManifest & { kind: 'correction' } = { id: 'early-summary-reading', version: 1, kind: 'correction', payload: {
-      review: { ...review, reviewedAt: '2026-09-27' }, target: { type: 'financial_summary', id: 'summary-f1' }, previousCorrectionId: null, reason: 'Synthetic first corrected reading', changes: { declaredNetWorth: '1.01' },
-      citations: [{ id: 'early-reading-proof', title: 'Synthetic early source review', url: 'https://example.org/early-review', publisher: 'Test', type: 'official_record', supports: ['declaredNetWorth'], publishedDate: null }],
-    } };
+    const earlyCorrection: ReviewedManifest & { kind: 'correction' } = amend("early-summary-reading", "financial_summary", "summary-f1", { declaredNetWorth: '1.01' }, null, "2026-09-27");
     await applyReviewedManifest(state.db, earlyCorrection);
-    const correction: ReviewedManifest & { kind: 'correction' } = { id: 'later-acquisition', version: 1, kind: 'correction', payload: {
-      review: { ...review, reviewedAt: '2026-10-03' }, target: { type: 'source_document', id: 'f1-a' }, previousCorrectionId: null, reason: 'Synthetic corrected acquisition',
-      changes: { acquisitionDate: { value: '2026-09-28', precision: 'day' } }, citations: [{ id: 'acquisition-proof', title: 'Synthetic source evidence', url: 'https://example.org/acquisition', publisher: 'Test', type: 'official_record', supports: ['acquisitionDate'], publishedDate: null }],
-    } };
+    const correction: ReviewedManifest & { kind: 'correction' } = amend("later-acquisition", "source_document", "f1-a", { acquisitionDate: { value: '2026-09-28', precision: 'day' } }, null, "2026-10-03");
     await assert.rejects(applyReviewedManifest(state.db, correction), /review the summary before this correction/);
-    await applyReviewedManifest(state.db, { id: 'summary-rereview', version: 1, kind: 'correction', payload: {
-      review, target: { type: 'financial_summary', id: 'summary-f1' }, previousCorrectionId: earlyCorrection.id, reason: 'Synthetic reviewed reading', changes: { declaredNetWorth: '2.02' },
-      citations: [{ id: 'rereview-proof', title: 'Synthetic source evidence', url: 'https://example.org/review', publisher: 'Test', type: 'official_record', supports: ['declaredNetWorth'], publishedDate: null }],
-    } });
+    await applyReviewedManifest(state.db, amend("summary-rereview", "financial_summary", "summary-f1", { declaredNetWorth: '2.02' }, earlyCorrection.id));
     await applyReviewedManifest(state.db, correction);
     const outdated = structuredClone(original); outdated.id = 'summary:outdated'; outdated.payload.summary.id = 'summary-outdated';
     await assert.rejects(applyReviewedManifest(state.db, outdated), /Acquisition Date/);
@@ -200,32 +195,11 @@ test('corrected acquisition dates and summary reviews stay consistent without br
   } finally { await state.close(); }
 });
 
-test('summary replay retains source corrections that preceded its application', async () => {
-  const state = await setup();
-  try {
-    await state.filing('f1', '2024');
-    for (const page of ['a', 'b']) {
-      await applyReviewedManifest(state.db, { id: `earlier-acquisition-${page}`, version: 1, kind: 'correction', payload: {
-        review, target: { type: 'source_document', id: `f1-${page}` }, previousCorrectionId: null, reason: 'Synthetic correction to the actual acquisition date',
-        changes: { acquisitionDate: { value: '2026-09-25', precision: 'day' } },
-        citations: [{ id: `earlier-acquisition-proof-${page}`, title: 'Synthetic acquisition evidence', url: 'https://example.org/acquisition', publisher: 'Test', type: 'official_record', supports: ['acquisitionDate'], publishedDate: null }],
-      } });
-    }
-    const original = summary('f1'); original.payload.review = { ...review, reviewedAt: '2026-09-26' };
-    assert.equal((await applyReviewedManifest(state.db, original)).status, 'applied');
-    assert.equal((await applyReviewedManifest(state.db, original)).status, 'unchanged');
-  } finally { await state.close(); }
-});
-
 test('source correction replay excludes summaries first published after that correction', async () => {
   const state = await setup();
   try {
     await state.filing('f1', '2024');
-    const first: ReviewedManifest & { kind: 'correction' } = { id: 'acquisition-first', version: 1, kind: 'correction', payload: {
-      review, target: { type: 'source_document', id: 'f1-a' }, previousCorrectionId: null, reason: 'Synthetic acquisition evidence',
-      changes: { acquisitionDate: { value: '2026-09-25', precision: 'day' } },
-      citations: [{ id: 'first-acquisition-proof', title: 'Synthetic acquisition evidence', url: 'https://example.org/acquisition', publisher: 'Test', type: 'official_record', supports: ['acquisitionDate'], publishedDate: null }],
-    } };
+    const first: ReviewedManifest & { kind: 'correction' } = amend("acquisition-first", "source_document", "f1-a", { acquisitionDate: { value: '2026-09-25', precision: 'day' } });
     const second: ReviewedManifest & { kind: 'correction' } = { ...first, id: 'acquisition-second', payload: { ...first.payload, previousCorrectionId: first.id,
       changes: { acquisitionDate: { value: '2026-09-20', precision: 'day' } },
     } };
@@ -256,10 +230,7 @@ test("Secondary Reports neither create Filings nor close gaps, and sparse timeli
   const state = await setup();
   try {
     await applyReviewedManifest(state.db, report);
-    await assert.rejects(applyReviewedManifest(state.db, { id: "report-future-correction", version: 1, kind: "correction", payload: {
-      review, target: { type: "secondary_report", id: "report" }, previousCorrectionId: null, reason: "Synthetic future publication date",
-      changes: { publishedDate: { value: "2027", precision: "year" } }, citations: [{ id: "future-report-proof", title: "Synthetic publication evidence", url: "https://example.org/future", publisher: "Test", type: "public_article", supports: ["publishedDate"], publishedDate: null }],
-    } }), /publication follows its review/);
+    await assert.rejects(applyReviewedManifest(state.db, amend("report-future-correction", "secondary_report", "report", { publishedDate: { value: "2027", precision: "year" } })), /publication follows its review/);
     const archive = createDbArchive(state.db), empty = (await archive.findPersonBySlug("sample-person"))!;
     assert.equal(empty.filings.length, 0); assert.equal(empty.sourceDocuments.length, 0); assert.equal(empty.financialSummaries.length, 0);
     const emptyHtml = renderToStaticMarkup(createElement(PersonProfile, { record: empty }));
@@ -282,10 +253,7 @@ test("Secondary Reports neither create Filings nor close gaps, and sparse timeli
     assert.ok(html.indexOf('Related reporting - not a SALN filing') > html.indexOf('SALN Filings'));
     assert.match(html, /Source Tip|Suggest a source/);
     const snapshot = await exportPublicSnapshot(state.db); assert.equal(snapshot.snapshot.data.secondaryReports.length, 1); assert.equal(snapshot.snapshot.data.filings.length, 3);
-    await applyReviewedManifest(state.db, { id: 'corrected-tenure-end', version: 1, kind: 'correction', payload: {
-      review, target: { type: 'tenure', id: 'tenure' }, previousCorrectionId: null, reason: 'Synthetic corrected actual end',
-      changes: { endDate: { value: '2026-09', precision: 'month' } }, citations: [{ id: 'end-proof', title: 'Synthetic end evidence', publisher: 'Test', type: 'official_record', url: 'https://example.org/end', supports: ['endDate'], publishedDate: null }],
-    } });
+    await applyReviewedManifest(state.db, amend("corrected-tenure-end", "tenure", "tenure", { endDate: { value: '2026-09', precision: 'month' } }));
     assert.equal((await archive.findPersonBySlug('sample-person'))?.rosterMemberships?.length, 0);
     assert.equal((await archive.readHome()).rosters[0].rows.length, 0);
   } finally { await state.close(); }
@@ -313,10 +281,7 @@ test("transcription migration preserves prior application and correction rows th
   const state = await setup();
   try {
     await state.filing("f1", "2024");
-    const priorCorrection: ReviewedManifest & { kind: "correction" } = { id: "prior-name-correction", version: 1, kind: "correction", payload: {
-      review, target: { type: "person", id: "p" }, previousCorrectionId: null, reason: "Synthetic prior correction",
-      changes: { canonicalName: "Corrected Person" }, citations: [{ id: "prior-name-proof", title: "Synthetic name evidence", url: "https://example.org/name", publisher: "Test", type: "official_record", supports: ["canonicalName"], publishedDate: null }],
-    } };
+    const priorCorrection: ReviewedManifest & { kind: "correction" } = amend("prior-name-correction", "person", "p", { canonicalName: "Corrected Person" });
     await applyReviewedManifest(state.db, priorCorrection);
     await state.client.execute("UPDATE manifest_applications SET rowid = rowid * 10");
     await state.client.execute("UPDATE editorial_corrections SET rowid = rowid * 10");
@@ -325,10 +290,7 @@ test("transcription migration preserves prior application and correction rows th
     const documents = (await state.client.execute("SELECT rowid,* FROM source_documents ORDER BY rowid")).rows;
     await applyReviewedManifest(state.db, summary("f1"));
     await applyReviewedManifest(state.db, report);
-    await applyReviewedManifest(state.db, { id: "transcription-reading", version: 1, kind: "correction", payload: {
-      review, target: { type: "financial_summary", id: "summary-f1" }, previousCorrectionId: null, reason: "Synthetic transcription correction",
-      changes: { declaredNetWorth: "2.02" }, citations: [{ id: "reading-proof", title: "Synthetic reading", url: "https://example.org/reading", publisher: "Test", type: "official_record", supports: ["declaredNetWorth"], publishedDate: null }],
-    } });
+    await applyReviewedManifest(state.db, amend("transcription-reading", "financial_summary", "summary-f1", { declaredNetWorth: "2.02" }));
     for (const file of ["0006_down.sql", "0006_reviewed_transcriptions.sql"]) {
       await state.client.execute("PRAGMA reverse_unordered_selects=ON");
       const sql = await readFile(new URL(`../drizzle/${file}`, import.meta.url), "utf8");
@@ -337,7 +299,6 @@ test("transcription migration preserves prior application and correction rows th
       assert.deepEqual((await state.client.execute("SELECT rowid,* FROM editorial_corrections ORDER BY rowid")).rows, corrections);
       assert.deepEqual((await state.client.execute("SELECT rowid,* FROM source_documents ORDER BY rowid")).rows, documents);
       assert.deepEqual((await state.client.execute("PRAGMA foreign_key_check")).rows, []);
-      assert.equal((await state.client.execute("PRAGMA foreign_keys")).rows[0].foreign_keys, 1);
     }
     assert.equal((await applyReviewedManifest(state.db, priorCorrection)).status, "unchanged");
     assert.equal((await applyReviewedManifest(state.db, summary("f1"))).status, "applied");

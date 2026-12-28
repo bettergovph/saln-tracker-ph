@@ -14,6 +14,8 @@ import { migrateArchive } from '../scripts/migrate';
 import SourceTip, { action, headers, loader } from '../app/routes/source-tip';
 
 const valid = { sourceUrl: 'https://example.invalid/reviewed-source', explanation: 'Synthetic source for private reviewer verification.', contact: 'private@example.invalid', personHint: 'person-risa-hontiveros', website: '' };
+const submit = (values = valid, extraHeaders: Record<string, string> = {}) => action(routeArgs({ request: new Request('http://localhost/source-tip', { method: 'POST', body: new URLSearchParams(values), headers: { Origin: 'http://localhost', 'Content-Type': 'application/x-www-form-urlencoded', ...extraHeaders } }), params: {}, context: { ip: '127.0.0.1' } }, '/source-tip'));
+
 test('Source Tip boundary rejects credentials, uploads and public database aliases and bounds Unicode bodies', async () => {
   const remote = { SOURCE_TIPS_DATABASE_URL: 'libsql://private.example.invalid', TURSO_DATABASE_URL: 'libsql://archive.example.invalid', TURSO_AUTH_TOKEN: 'synthetic-archive-token', SOURCE_TIPS_AUTH_TOKEN: 'synthetic-private-token' };
   assert.equal(sourceTipDestination(remote).authToken, remote.SOURCE_TIPS_AUTH_TOKEN);
@@ -49,7 +51,6 @@ test('anonymous Source Tip action commits only to its private destination, with 
   const folder = await mkdtemp(join(tmpdir(), 'saln-tips-')), publicUrl = `file:${join(folder, 'archive.db')}`, privateUrl = `file:${join(folder, 'tips.db')}`;
   const publicDb = connectArchive({ url: publicUrl }), privateDb = connectArchive({ url: privateUrl });
   const env = { TURSO_DATABASE_URL: publicUrl, SOURCE_TIPS_DATABASE_URL: privateUrl, SOURCE_TIPS_RATE_LIMIT_SECRET: '' }, old = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
-  async function submit(values = valid, extraHeaders: Record<string, string> = {}) { return action(routeArgs({ request: new Request('http://localhost/source-tip', { method: 'POST', body: new URLSearchParams(values), headers: { Origin: 'http://localhost', 'Content-Type': 'application/x-www-form-urlencoded', ...extraHeaders } }), params: {}, context: { ip: '127.0.0.1' } }, '/source-tip')); }
   try {
     Object.assign(process.env, env); await migrateArchive(publicDb.db); await initializeSourceTipDestination(privateDb.client);
     const before = await exportPublicSnapshot(publicDb.db);
@@ -87,19 +88,16 @@ test('native multiline Source Tips use textarea character limits for every line 
   const env = { SOURCE_TIPS_DATABASE_URL: url, SOURCE_TIPS_RATE_LIMIT_SECRET: '' };
   const previous = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
   const explanation = 'a'.repeat(3983) + '\nparagraph\nextra!'; // Exactly 4,000 textarea characters.
-  const submit = (text: string) => action(routeArgs({ request: new Request('http://localhost/source-tip', {
-    method: 'POST', headers: { Origin: 'http://localhost' }, body: new URLSearchParams({ ...valid, explanation: text }),
-  }), params: {}, context: { ip: '127.0.0.1' } }, '/source-tip'));
   try {
     Object.assign(process.env, env); await initializeSourceTipDestination(client);
     for (const ending of ['\n', '\r\n', '\r']) {
-      const response = await submit(explanation.replaceAll('\n', ending));
+      const response = await submit({ ...valid, explanation: explanation.replaceAll('\n', ending) });
       assert.equal(response.data.success, true, 'Native newline encoding must not reject a permitted explanation');
     }
     const rows = (await client.execute('SELECT explanation FROM source_tips')).rows;
     assert.deepEqual(rows.map(row => row.explanation), [explanation, explanation, explanation]);
-    assert.equal((await submit(explanation + 'x')).init?.status, 400);
-    assert.equal((await submit('ab\r\ncdef')).init?.status, 400, 'CRLF must not inflate a short explanation past the minimum');
+    assert.equal((await submit({ ...valid, explanation: explanation + 'x' })).init?.status, 400);
+    assert.equal((await submit({ ...valid, explanation: 'ab\r\ncdef' })).init?.status, 400, 'CRLF must not inflate a short explanation past the minimum');
   } finally { client.close(); for (const [key, value] of Object.entries(previous)) if (value === undefined) delete process.env[key]; else process.env[key] = value; await rm(folder, { recursive: true, force: true }); }
 });
 

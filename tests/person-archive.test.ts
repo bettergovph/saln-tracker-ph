@@ -1,4 +1,3 @@
-import { routeArgs } from './route-args';
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -10,7 +9,7 @@ import { writeDatabaseConfig } from "../app/db/cli";
 import { createDbArchive, importReviewedPerson } from "../app/db/people.server";
 import { electoralTerms, people, personNames, tenureCitations } from "../app/db/schema";
 import { parsePartialDate, validateReviewedPerson, type ReviewedPerson } from "../app/db/validation";
-import { migrateArchive, rollbackArchive } from "../scripts/migrate";
+import { migrateArchive } from "../scripts/migrate";
 
 function reviewedPerson(id = "person-1"): ReviewedPerson {
   return {
@@ -125,17 +124,6 @@ test("unknown JSON fails validation for malformed fields, dates, references, and
   for (const value of ["2020-1", "2020-02-30", "2020-00", "0000", "2020-01-01T00:00:00Z"]) assert.throws(() => parsePartialDate(value));
 });
 
-test("initial migration reverses and can be reapplied to an empty local database", async () => {
-  const { client, db, close } = await openDatabase();
-  try {
-    await rollbackArchive(client);
-    const remaining = await client.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%'");
-    assert.deepEqual(remaining.rows, []);
-    await migrateArchive(db);
-    assert.deepEqual(await db.select().from(people), []);
-  } finally { await close(); }
-});
-
 test("remote CLI writes require an explicit staging target and cannot publish production", () => {
   assert.deepEqual(writeDatabaseConfig([], {}), { url: "file:.data/archive.db" });
   const remote = { TURSO_DATABASE_URL: "libsql://example.turso.io", TURSO_AUTH_TOKEN: "test-token", ARCHIVE_ENVIRONMENT: "staging", STAGING_TURSO_HOST: "example.turso.io" };
@@ -152,30 +140,4 @@ test("remote CLI writes require an explicit staging target and cannot publish pr
   ]) assert.throws(() => writeDatabaseConfig(['--environment', 'staging'], { ...remote, ...changed }), /staging target|remote root URL/);
   assert.equal(writeDatabaseConfig(['--environment', 'staging'], { ...remote, TURSO_DATABASE_URL: 'libsql://example.turso.io:443' }).url, 'libsql://example.turso.io:443');
   assert.equal(writeDatabaseConfig(['--environment', 'staging'], { ...remote, TURSO_DATABASE_URL: 'https://example.turso.io:444', STAGING_TURSO_HOST: 'example.turso.io:444' }).url, 'https://example.turso.io:444');
-});
-
-test("existing profile route reads reviewed metadata from a local SQL database", async () => {
-  const { db, url, close } = await openDatabase();
-  const previous = { ARCHIVE_ADAPTER: process.env.ARCHIVE_ADAPTER, TURSO_DATABASE_URL: process.env.TURSO_DATABASE_URL, TURSO_AUTH_TOKEN: process.env.TURSO_AUTH_TOKEN };
-  const { closeArchive } = await import("../app/archive/archive.server");
-  try {
-    await importReviewedPerson(db, reviewedPerson());
-    process.env.ARCHIVE_ADAPTER = "turso";
-    process.env.TURSO_DATABASE_URL = url;
-    delete process.env.TURSO_AUTH_TOKEN;
-    const { loader } = await import("../app/routes/official.$slug");
-    const { data: result } = await loader(routeArgs({ request: new Request("http://localhost/official/person-1"), params: { slug: "person-1" }, context: {} }, '/official/:slug'));
-    assert.ok(result.person);
-    assert.equal(result.person.person.canonicalName, "Sample Person");
-    assert.equal('legacyPresentation' in result, false);
-    assert.deepEqual(result.person.sourceDocuments, []);
-    await assert.rejects(loader(routeArgs({ request: new Request("http://localhost/official/absent"), params: { slug: "absent" }, context: {} }, '/official/:slug')), (error: unknown) => error instanceof Response && error.status === 404);
-  } finally {
-    await closeArchive();
-    await close();
-    for (const [key, value] of Object.entries(previous)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  }
 });

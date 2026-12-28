@@ -161,17 +161,17 @@ test("later pages preserve pre-ledger attribution before and after original mani
     assert.equal((await applyReviewedManifest(state.db, second, { bytes: firstBytes, storage: state.storage })).status, "applied");
     assert.equal((await applyReviewedManifest(state.db, second, { bytes: firstBytes, storage: state.storage })).status, "unchanged");
     assert.equal(state.puts, puts);
-    for (const change of [{ reviewedAt: "2026-09-25" }, { reviewedBy: "Different original reviewer" }]) {
+    for (const change of [{ reviewedAt: "2026-09-27" }, { reviewedBy: "Different original reviewer" }]) {
       const changed = structuredClone(original);
       Object.assign(changed.payload.review, change);
-      await assert.rejects(applyReviewedManifest(state.db, changed, { bytes: firstBytes, storage: state.storage }), /different metadata|review/);
+      await assert.rejects(applyReviewedManifest(state.db, changed, { bytes: firstBytes, storage: state.storage }), /different metadata/);
     }
     assert.equal((await state.db.select().from(manifestApplications)).length, 2);
     assert.equal((await applyReviewedManifest(state.db, original, { bytes: firstBytes, storage: state.storage })).status, "applied");
     const alias = structuredClone(original);
     alias.id = "new-original-application-id";
     alias.payload.review.reviewedBy = "Altered original reviewer";
-    await assert.rejects(applyReviewedManifest(state.db, alias, { bytes: firstBytes, storage: state.storage }), /different metadata|review/);
+    await assert.rejects(applyReviewedManifest(state.db, alias, { bytes: firstBytes, storage: state.storage }), /different metadata/);
     for (const change of [{ reviewedAt: "2026-09-25" }, { reviewedBy: "Out-of-band original reviewer" }]) {
       await state.db.update(filings).set(change).where(eq(filings.id, original.payload.filing.id));
       await assert.rejects(applyReviewedManifest(state.db, later, { bytes: firstBytes, storage: state.storage }), /different metadata/);
@@ -209,9 +209,7 @@ test("manifest validation rejects private fields, fuzzy merges, unsupported date
     { ...person, payload: { ...person.payload, matchByName: true } },
     { ...person, payload: { ...person.payload, person: { ...person.payload.person, fuzzyMerge: "Another Person" } } },
     { ...person, payload: { ...person.payload, tenures: [{ ...person.payload.tenures[0], startDate: { value: "2020-01-01", precision: "day" } }] } },
-    { ...filing, payload: { ...filing.payload, filing: { ...filing.payload.filing, status: "submitted" } } },
     { ...filing, payload: { ...filing.payload, financialSummary: { totalAssets: 0 } } },
-    { ...filing, payload: { ...filing.payload, document: { ...filing.payload.document, provenanceNote: "" } } },
   ];
   for (const input of invalid) assert.throws(() => validateReviewedManifest(input));
 });

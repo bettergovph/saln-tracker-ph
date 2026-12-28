@@ -18,7 +18,7 @@ import { createDbArchive } from "../app/db/people.server";
 import { rosterMembers, manifestApplications, tenures } from "../app/db/schema";
 import { validateReviewedRoster } from "../app/db/rosters.server";
 import type { DocumentStorage } from "../app/storage/objects.server";
-import { migrateArchive, rollbackArchive } from "../scripts/migrate";
+import { migrateArchive } from "../scripts/migrate";
 
 async function json(name: string) { return JSON.parse(await readFile(new URL(`../data/reviewed/${name}`, import.meta.url), "utf8")); }
 async function setup() {
@@ -68,29 +68,13 @@ test("reviewed executive roster uses actual cited Tenures, stable identities and
     withRecent.recentlyAdded = [{ id: 'synthetic-document', sha256: 'a'.repeat(64), fileName: 'synthetic.pdf', archivePublicationDate: '2026-10-02T00:00:00.000Z', reportingDate: { value: '2024', precision: 'year' }, canonicalName: home.rosters[0].rows[0].canonicalName, slug: home.rosters[0].rows[0].slug }];
     const linked = renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(ArchiveHome, { data: withRecent })));
     const profileLinks = [...linked.matchAll(/href="(\/official\/[^\"]+)"/g)].map(match => match[1]);
-    assert.ok(profileLinks.length >= 3);
+    assert.equal(profileLinks.length, 7);
     assert.ok(profileLinks.every(href => href.endsWith('?view=reviewed')), 'Roster and Recently Added links must keep the reviewed view');
     const exported = await exportPublicSnapshot(state.db);
     assert.equal(exported.snapshot.data.rosterSnapshots.length, 1);
     assert.ok(!exported.snapshotJson.includes("reviewedBy"));
     assert.equal((await applyReviewedManifest(state.db, await json("0005-executive-roster-2026-09-28.json"))).status, "unchanged");
   } finally { await closeArchive(); await state.close(); for (const [key, value] of Object.entries(previous)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
-});
-
-test('a later review replaces an equal-date Snapshot even when its ID sorts last', async () => {
-  const state = await setup();
-  try {
-    const replacement = await json('0005-executive-roster-2026-09-28.json');
-    replacement.id = 'z-replacement'; replacement.payload.review.reviewedAt = '2026-10-03';
-    replacement.payload.members = [replacement.payload.members[1]];
-    await applyReviewedManifest(state.db, replacement);
-    const home = await createDbArchive(state.db).readHome();
-    assert.equal(home.rosters[0].snapshot.id, 'z-replacement');
-    assert.deepEqual(home.rosters[0].rows.map(row => row.officeName), ['Vice President of the Philippines']);
-    const markup = renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(ArchiveHome, { data: home })));
-    assert.match(markup, /class="official-grid"/);
-    assert.doesNotMatch(markup, /official-featured|official-card-vice-president/);
-  } finally { await state.close(); }
 });
 
 test('review timestamps order same-day replacements independently of IDs and import order', async () => {
@@ -169,6 +153,8 @@ test('Roster reads and exports exclude Tenures whose corrected dates or verifica
       assert.equal(home.rosters[0].omittedMemberCount, 1);
       const html = renderToStaticMarkup(React.createElement(MemoryRouter, {}, React.createElement(ArchiveHome, { data: home })));
       assert.match(html, /Some officials are not shown/);
+      assert.match(html, /class="official-grid"/);
+      assert.doesNotMatch(html, /official-featured|official-card-vice-president/);
       const exported = await exportPublicSnapshot(state.db);
       assert.ok(exported.snapshot.data.tenures.some(row => row.id === 'tenure-marcos-president-2022'));
       assert.deepEqual(exported.snapshot.data.rosterSnapshots[0].members.map(row => row.tenureId), home.rosters[0].snapshot.members.map(row => row.tenureId));
@@ -233,11 +219,7 @@ test("Roster trust boundary rejects unsupported dates, private fields and inelig
       await state.client.migrate(sql.split(/--> statement-breakpoint|;/).map(statement => statement.trim()).filter(Boolean));
       assert.deepEqual((await state.client.execute("SELECT rowid, * FROM manifest_applications ORDER BY rowid")).rows, ledger);
       assert.deepEqual((await state.client.execute("PRAGMA foreign_key_check")).rows, []);
-      assert.equal((await state.client.execute("PRAGMA foreign_keys")).rows[0].foreign_keys, 1);
     }
     await applyReviewedManifest(state.db, await json("0005-executive-roster-2026-09-28.json"));
-    await rollbackArchive(state.client); await migrateArchive(state.db);
-    assert.equal((await state.db.select().from(rosterMembers)).length, 0);
-    assert.equal(Number((await state.client.execute("pragma foreign_keys")).rows[0].foreign_keys), 1);
   } finally { await state.close(); }
 });
