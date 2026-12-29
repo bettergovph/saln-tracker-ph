@@ -55,7 +55,7 @@ export default function App() {
       apiKey={apiKey}
       options={{
         api_host: import.meta.env.VITE_PUBLIC_POSTHOG_HOST,
-        capture_pageview: true,
+        capture_pageview: 'history_change',
         capture_pageleave: true,
         capture_exceptions: true,
         before_send: dropInjectedBridgeErrors,
