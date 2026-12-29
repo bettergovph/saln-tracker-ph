@@ -1,6 +1,5 @@
 import type { Route } from "./+types/documents.$sha256";
 import { getArchive } from "../archive/archive.server";
-import { createDocumentStorage, DocumentStorageUnavailableError } from "../storage/objects.server";
 
 export async function loader({ params, request }: Route.LoaderArgs) {
   if (!/^[a-f0-9]{64}$/.test(params.sha256)) throw new Response("Not Found", { status: 404 });
@@ -22,6 +21,8 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   const validators = request.headers.get("If-None-Match");
   if (validators?.trim() === '*' || validators?.split(',').some(value => value.trim().replace(/^W\//, '') === headers.ETag)) return new Response(null, { status: 304, headers });
   if (request.method === "HEAD") return new Response(null, { headers });
+  // Load the storage client only here, so no other page pays to start the S3 SDK.
+  const { createDocumentStorage, DocumentStorageUnavailableError } = await import("../storage/objects.server");
   // ponytail: buffers one file; stream from storage before serving files above the host response limit.
   const bytes = await createDocumentStorage().get(document.sha256).catch(error => {
     if (!(error instanceof DocumentStorageUnavailableError)) throw error;
