@@ -5,7 +5,7 @@ import { FinancialSummary, SummarySourceLinks } from './FinancialSummary';
 import { formatAmount, latestSummaryCandidates } from '../archive/financial';
 import { PageMasthead } from './layout/PageMasthead';
 import { OfficialPortrait } from './OfficialPortrait';
-import { FilingPreview, ProfileTimeline, type PreviewSource } from './ProfileTimeline';
+import { FilingPreview, ProfileTimeline, type PreviewSource, type TimelineItem } from './ProfileTimeline';
 
 const assumptionLabels: Record<Tenure['assumptionMethod'], string> = {
   election: 'Election',
@@ -113,15 +113,19 @@ export function PersonProfile({ record }: { record: PersonRecord }) {
   const years = reportingPeriods.map(([year, filings]) => {
     filings.sort((a, b) => a.reportingDate.value < b.reportingDate.value ? 1 : a.reportingDate.value > b.reportingDate.value ? -1 : a.id < b.id ? -1 : 1);
     let preview: PreviewSource | undefined;
+    const entries: NonNullable<TimelineItem['entries']> = {};
     for (const filing of filings) {
+      const entry = `#${id}-filing-${filing.id}`;
+      entries[entry] = undefined;
       for (const document of record.sourceDocuments) {
         if (document.filingId !== filing.id || document.mediaType !== 'application/pdf') continue;
         const source = { entryId: filing.id, year, src: `/documents/${document.sha256}`, title: document.fileName };
         previews.set(document.id, source);
+        entries[entry] ??= source;
         preview ??= source;
       }
     }
-    return { year, href: `#${id}-year-${year}`, count: filings.length, preview };
+    return { year, href: `#${id}-year-${year}`, count: filings.length, preview, entries };
   });
   const sourceTipHref = `/source-tip?person=${encodeURIComponent(person.id)}`;
   const timeline = record.filings.flatMap(filing => record.financialSummaries.filter(summary => summary.filingId === filing.id).map(summary => ({ summary, filing })));
