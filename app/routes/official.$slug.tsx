@@ -37,7 +37,7 @@ async function loadProfile({ params, request }: Route.LoaderArgs) {
   const findPerson = async () => (await getArchive()).findPersonBySlug(params.slug);
   let person: Awaited<ReturnType<typeof findPerson>> | undefined;
   if (new URL(request.url).searchParams.get('view') !== 'reviewed') {
-    const profiles = (await readOfficials())?.profiles;
+    const profiles = (await readOfficials([params.slug]))?.profiles;
     // The former site looked up Firestore document IDs; some stored slug fields differ.
     const slugMatches = profiles?.filter(profile => profile.slug === params.slug) ?? [];
     let official = profiles?.find(profile => profile.id === params.slug) ?? (slugMatches.length === 1 ? slugMatches[0] : undefined);
@@ -45,7 +45,7 @@ async function loadProfile({ params, request }: Route.LoaderArgs) {
       // Only now is the reviewed Person needed, for its former identifiers.
       person = await findPerson();
       const aliases = person ? [person.person.slug, ...person.person.aliasSlugs] : [];
-      const matched = profiles?.filter(profile => aliases.includes(profile.id) || aliases.includes(profile.slug)) ?? [];
+      const matched = aliases.length ? (await readOfficials(aliases))?.profiles ?? [] : [];
       official = matched.length === 1 ? matched[0] : undefined;
     }
     if (official) {

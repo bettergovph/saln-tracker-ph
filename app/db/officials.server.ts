@@ -1,4 +1,4 @@
-import { asc, eq, and } from 'drizzle-orm';
+import { asc, eq, and, inArray, or } from 'drizzle-orm';
 import { connectArchive, readOnlyArchive } from './client.server';
 import { asset, liability, official, position, saln } from './schema';
 
@@ -14,22 +14,27 @@ export type Official = {
 };
 export type OfficialsData = { profiles: Official[] };
 
-export async function readOfficials(): Promise<OfficialsData | null> {
+/** Reads every official, or only those whose ID or slug is in `keys`. Null means no match, or no official tables to read. */
+export async function readOfficials(keys?: string[]): Promise<OfficialsData | null> {
   if (process.env.ARCHIVE_ENVIRONMENT === 'preview' && process.env.ARCHIVE_ADAPTER === 'local') {
     const { default: saved } = await import('../../data/preview/officials.json');
-    return { profiles: structuredClone<Official[]>(saved.profiles) };
+    const profiles: Official[] = keys ? saved.profiles.filter(({ id, slug }) => keys.includes(id) || keys.includes(slug)) : saved.profiles;
+    return profiles.length ? { profiles: structuredClone(profiles) } : null;
   }
   if (process.env.ARCHIVE_ENVIRONMENT === 'staging' && process.env.ARCHIVE_ADAPTER !== 'turso') return null;
   if ((process.env.ARCHIVE_ADAPTER ?? 'turso') !== 'turso' || !process.env.TURSO_DATABASE_URL) return null;
   const { client, db } = connectArchive({ url: process.env.TURSO_DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN });
   try {
-    // ponytail: read the small collection at once (about 700 rows); read one official per profile page if Turso usage climbs.
+    // An undefined filter reads the whole collection (about 700 rows).
+    const wanted = keys && or(inArray(official.id, keys), inArray(official.slug, keys));
+    const salnWanted = wanted && inArray(saln.officialId, db.select({ id: official.id }).from(official).where(wanted));
+    const salnIds = salnWanted && db.select({ id: saln.id }).from(saln).where(salnWanted);
     // One batch is one round trip to the hosted database, and one consistent view of it.
     const [officials, salnRows, assetRows, liabilityRows] = await readOnlyArchive(db).batch([
-      db.select().from(official).leftJoin(position, and(eq(position.officialId, official.id), eq(position.isLatest, true))).orderBy(asc(official.id)),
-      db.select().from(saln).orderBy(asc(saln.officialId), asc(saln.ordinal)),
-      db.select().from(asset).orderBy(asc(asset.salnId), asc(asset.ordinal)),
-      db.select().from(liability).orderBy(asc(liability.salnId), asc(liability.ordinal)),
+      db.select().from(official).leftJoin(position, and(eq(position.officialId, official.id), eq(position.isLatest, true))).where(wanted).orderBy(asc(official.id)),
+      db.select().from(saln).where(salnWanted).orderBy(asc(saln.officialId), asc(saln.ordinal)),
+      db.select().from(asset).where(salnIds && inArray(asset.salnId, salnIds)).orderBy(asc(asset.salnId), asc(asset.ordinal)),
+      db.select().from(liability).where(salnIds && inArray(liability.salnId, salnIds)).orderBy(asc(liability.salnId), asc(liability.ordinal)),
     ]);
     // A database with only reviewed records shows the Reviewed Archive.
     if (!officials.length) return null;
