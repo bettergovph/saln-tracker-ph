@@ -21,12 +21,13 @@ jobs:
   watch:
     runs-on: ubuntu-latest
     steps:
+      # The script uses only Node itself, so skip the PDFs and the packages.
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run watch:saln -- ${{ inputs.dry_run && '--dry-run' || '' }}
+      - run: node scripts/saln-watch.ts ${{ inputs.dry_run && '--dry-run' || '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
