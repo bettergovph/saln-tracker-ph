@@ -10,16 +10,29 @@ permissions:
 
 jobs:
   check:
+    name: check (${{ matrix.command }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        command: [npm test, npm run typecheck, npm run build]
+        include:
+          - command: npm test
+          - command: npm run typecheck
+            # Tests and the build read the 527 MB of PDFs. Typecheck does not.
+            sparse-checkout: |
+              /*
+              !/public/saln/*/
+          - command: npm run build
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ${{ matrix.sparse-checkout }}
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      # The Vite config lists this folder, and a sparse checkout leaves it out.
+      - run: mkdir -p public/saln
       - run: npm ci
       - run: ${{ matrix.command }}
