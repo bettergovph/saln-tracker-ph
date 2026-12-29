@@ -27,7 +27,10 @@ export async function loader({ request }: Route.LoaderArgs) {
     if (view !== 'reviewed') {
       const all = await readOfficials();
       if (all) {
-        const officials = { profiles: filterOfficials(all.profiles, filters) };
+        // Send only what the cards show. A profile page reads its own full entries.
+        const officials = { profiles: filterOfficials(all.profiles, filters).map(profile => ({
+          ...profile, saln_records: profile.saln_records.map(({ year, total_assets, total_liabilities, net_worth }) => ({ year, total_assets, total_liabilities, net_worth })),
+        })) };
         // Until #118 closes: pages open or cached during the rename's deploy still use `legacy`.
         return { officials, legacy: officials, options: officialsDirectoryOptions(all.profiles) };
       }

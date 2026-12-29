@@ -12,7 +12,7 @@ import { filterOfficials } from '../app/archive/officials-directory';
 import { officialPortraits } from '../app/design/official-portraits';
 import { connectArchive } from '../app/db/client.server';
 import { migrateArchive } from '../scripts/migrate';
-import { storeOfficials } from './stored-officials';
+import { listed, storeOfficials } from './stored-officials';
 import { closeArchive } from '../app/archive/archive.server';
 import { exportPublicSnapshot } from '../app/archive/snapshot.server';
 import { applyReviewedManifest } from '../app/db/manifests.server';
@@ -356,7 +356,7 @@ test('Home combines URL-backed filters and displays the selected reporting year'
     const { officials, options } = await result.records;
     assert.ok(officials);
     assert.deepEqual(officials.profiles.map(profile => profile.id), ['ferdinand-bongbong-romualdez-marcos-jr', 'sara-zimmerman-duterte']);
-    for (const profile of officials.profiles) assert.deepEqual(profile, baseline.profiles.find(row => row.id === profile.id));
+    for (const profile of officials.profiles) assert.deepEqual(profile, listed(baseline.profiles.find(row => row.id === profile.id)!));
 
     const html = renderToStaticMarkup(createElement(StaticRouter, { location: `/${search}` }, createElement(OfficialsDirectory, { data: officials, filters: result.filters, options })));
     for (const [field, value] of Object.entries({ branch: 'EXECUTIVE', status: 'active', year: '2022' })) {
@@ -426,8 +426,8 @@ test('home, directory and profile expose every migrated record without promoting
     for (const path of ['/?q=a&q=b', '/?q=' + 'a'.repeat(129), '/?view=unknown', '/?view=reviewed&view=reviewed']) await assert.rejects(home(args(path)), error => error instanceof Response && error.status === 400);
     await assert.rejects(home(args('/?q=Listed&view=reviewed')), error => error instanceof Response && error.status === 302 && error.headers.get('Location') === '/people?q=Listed&view=reviewed');
     const { data: detail } = await person({ ...args('/official/listed-person'), params: { slug: 'listed-person' } });
-    assert.deepEqual(detail.official?.saln_records, officials.profiles[0].saln_records);
     assert.ok(detail.official);
+    assert.deepEqual(listed(detail.official).saln_records, officials.profiles[0].saln_records);
     const location = { pathname: '/official/listed-person', search: '?q=private&utm_source=private', hash: '', key: 'test', state: null };
     const metadata = profileMeta({ data: detail, location });
     assert.ok(metadata.some(tag => 'property' in tag && tag.property === 'og:url' && tag.content === 'https://saln.bettergov.ph/official/listed-person'));

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Client } from '@libsql/client';
 import { canonicalJson } from '../app/db/canonical';
 import type { ArchiveDatabase } from '../app/db/client.server';
-import type { Official, SalnEntry } from '../app/db/officials.server';
+import type { ListedOfficial, Official, SalnEntry } from '../app/db/officials.server';
 import { asset, liability, official, position, saln } from '../app/db/schema';
 
 type StoredProfile = Partial<Omit<Official, 'saln_records'>> & { id: string; name: string; saln_records?: (Partial<SalnEntry> & { year: number })[] };
@@ -24,6 +24,11 @@ export async function storeCapture(client: Client, documents: unknown[], capture
   const json = canonicalJson(documents);
   await client.execute({ sql: 'INSERT INTO legacy_firestore_captures VALUES (?, ?, ?)', args: [createHash('sha256').update(json).digest('hex'), capturedAt, json] });
 }
+
+/** What Home should send for a profile: every value its card shows, unchanged, and nothing else from each entry. */
+export const listed = (profile: Official): ListedOfficial => ({
+  ...profile, saln_records: profile.saln_records.map(({ year, total_assets, total_liabilities, net_worth }) => ({ year, total_assets, total_liabilities, net_worth })),
+});
 
 /** Store profiles in the migrated tables the way the site reads them back. */
 export async function storeOfficials(db: ArchiveDatabase, profiles: StoredProfile[]) {

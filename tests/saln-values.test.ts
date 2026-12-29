@@ -12,7 +12,7 @@ import { connectArchive } from '../app/db/client.server';
 import type { Official, SalnEntry } from '../app/db/officials.server';
 import Home, { loader as loadHome } from '../app/routes/home';
 import Person, { loader as loadPerson } from '../app/routes/official.$slug';
-import { savedProfile, storeCapture } from './stored-officials';
+import { listed, savedProfile, storeCapture } from './stored-officials';
 import { migrateArchive } from '../scripts/migrate';
 import baseline from './fixtures/officials-2026-10-18.json';
 import sourceArchives from '../app/archive/source-archives.json';
@@ -73,7 +73,7 @@ async function withCopiedProfiles(profiles: Official[], check: () => Promise<voi
 async function checkPages(profiles: Official[]) {
   const loaded = (await loadHome(routeArgs({ request: new Request('http://localhost/'), params: {}, context: {} }, '/'))).data;
   const homeData = { ...loaded, records: await loaded.records };
-  assert.deepEqual(homeData.records.officials?.profiles, [...profiles].sort((a, b) => a.id < b.id ? -1 : 1), 'Home must preserve every public Firebase field and entry');
+  assert.deepEqual(homeData.records.officials?.profiles, [...profiles].sort((a, b) => a.id < b.id ? -1 : 1).map(listed), 'Home must preserve every entry and every public Firebase field its cards show');
   const homeHtml = render('/', createElement(Home, { loaderData: homeData, params: {}, matches: [rootMatch, { id: 'routes/home', params: {}, pathname: '/', data: homeData, loaderData: homeData, handle: undefined }] }));
   const cards = elements(homeHtml, 'article');
   assert.equal(cards.length, profiles.length, 'Home must show every profile exactly once');
