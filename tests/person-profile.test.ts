@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createElement } from 'react';
+import { Children, createElement, isValidElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PersonRecord } from '../app/archive/types';
 import { meta } from '../app/routes/official.$slug';
 import { PersonProfile } from '../app/components/PersonProfile';
+import { linkedPeriod, ProfileTimeline } from '../app/components/ProfileTimeline';
 
 const record: PersonRecord = {
   person: { id: 'person-1', slug: 'sample-person', canonicalName: 'Sample Person', nameVariants: ['Person, Sample'], aliasSlugs: [], eligibility: 'eligible' },
@@ -119,6 +120,32 @@ test('Document-only Filing shows provenance and separate stable open/download ac
   assert.ok(html.includes(`href="${route}?download=1" download="sample-saln.pdf">Download<span class="sr-only"> sample-saln.pdf</span>`));
   assert.match(html, /<th scope="col">Provenance<\/th>/);
   assert.doesNotMatch(html, /No SALN documents available|₱0|2024-12-31|2026-09-01/);
+});
+
+test('a link to a Filing previews that Filing, including when another Filing shares its year', () => {
+  const value = documentRecord();
+  const add = (id: string, year: string) => {
+    value.filings.push({ ...value.filings[0], id, reportingDate: { value: year, precision: 'year' } });
+    value.sourceDocuments.push({ ...value.sourceDocuments[0], id: `document-${id}`, filingId: id });
+  };
+  add('newer', '2025'); add('same-year', '2024');
+  value.filings.push({ ...value.filings[0], id: 'no-pdf', reportingDate: { value: '2023', precision: 'year' } });
+
+  const timelineItems = (node: ReactNode): Parameters<typeof linkedPeriod>[0] | undefined => {
+    for (const child of Children.toArray(node)) {
+      if (!isValidElement<{ children?: ReactNode; items?: Parameters<typeof linkedPeriod>[0] }>(child)) continue;
+      const items = child.type === ProfileTimeline ? child.props.items : timelineItems(child.props.children);
+      if (items) return items;
+    }
+  };
+  let items: ReturnType<typeof timelineItems>;
+  renderToStaticMarkup(createElement(() => { const page = PersonProfile({ record: value }); items = timelineItems(page); return page; }));
+  assert.ok(items);
+  const prefix = items[0].href.replace(/-year-.*/, '-filing-');
+  const opened = (id: string) => linkedPeriod(items!, prefix + id);
+  for (const id of ['newer', 'filing-1', 'same-year']) assert.equal(opened(id)?.preview?.entryId, id);
+  assert.equal(opened('no-pdf')?.year, '2023');
+  assert.equal(opened('no-pdf')?.preview, undefined);
 });
 
 test('image Source Documents retain their links without a PDF preview action', () => {
