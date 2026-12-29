@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   isRouteErrorResponse,
   Links,
@@ -5,8 +6,9 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLocation,
 } from "react-router";
-import { PostHogProvider } from 'posthog-js/react'
+import { PostHogProvider, usePostHog } from 'posthog-js/react'
 import { dropInjectedBridgeErrors } from "./analytics";
 
 import type { Route } from "./+types/root";
@@ -47,6 +49,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
+// Kept outside the component, because an error page unmounts App.
+let lastPathname: string | undefined;
+
+/** PostHog counts the first page itself. This counts the pages opened from it, once React has set their title; PostHog's own 'history_change' runs earlier and records the previous page's title. */
+function PageViews() {
+  const { pathname } = useLocation();
+  const posthog = usePostHog();
+  useEffect(() => {
+    if (lastPathname && lastPathname !== pathname) posthog.capture("$pageview");
+    lastPathname = pathname;
+  }, [pathname, posthog]);
+  return null;
+}
+
 export default function App() {
   const apiKey = import.meta.env.VITE_PUBLIC_POSTHOG_KEY;
   if (!apiKey) return <Outlet />;
@@ -64,6 +80,7 @@ export default function App() {
         debug: import.meta.env.MODE === "development",
       }}
     >
+      <PageViews />
       <Outlet />
     </PostHogProvider>
   );
