@@ -34,6 +34,7 @@ The reviewed view is always empty in that mode. To see reviewed data, run agains
 
 - One test file: `node --import tsx --test tests/directory.test.ts`
 - Done means `npm test`, `npm run typecheck` and `npm run build` all pass. CI runs the same three.
+- On a busy machine, run `npm run test:light`: the same tests in two shared processes, for about half the CPU time. CI keeps one process per file, so use `npm test` when a failure might come from tests sharing state.
 - Database tests run real migrations on a temporary `file:` database. Follow that pattern instead of mocking the Archive.
 
 ## Rules the code won't tell you
